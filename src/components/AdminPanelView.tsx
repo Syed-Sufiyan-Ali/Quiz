@@ -13,6 +13,9 @@ import {
   RefreshCw,
   UserPlus,
   Mail,
+  ExternalLink,
+  Copy,
+  KeyRound,
 } from 'lucide-react';
 import {
   ADMIN_EMAIL,
@@ -20,16 +23,20 @@ import {
   subscribeSubmissions,
   deleteSubmissionRecord,
   signInAdminWithGoogle,
+  signInAdminWithGoogleRedirect,
   signInAdminWithEmail,
   registerAdminWithEmail,
+  sendAdminPasswordReset,
   sendAdminVerificationEmail,
   reloadAdminUser,
   signOutAdmin,
 } from '../firebase';
+import { S1000RRRevLoader } from './S1000RRRevLoader';
 
 interface AdminPanelViewProps {
   currentUser: User | null;
   authReady: boolean;
+  initialAuthError?: unknown;
   onUserVerifiedRefresh: () => void;
   onBackToLobby: () => void;
 }
@@ -37,14 +44,18 @@ interface AdminPanelViewProps {
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   currentUser,
   authReady,
+  initialAuthError,
   onUserVerifiedRefresh,
   onBackToLobby,
 }) => {
   const [emailInput, setEmailInput] = useState(ADMIN_EMAIL);
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string>('');
   const [authInfo, setAuthInfo] = useState<string | null>(null);
   const [offerRegistration, setOfferRegistration] = useState(false);
+  const [offerReset, setOfferReset] = useState(false);
+  const [copiedDomain, setCopiedDomain] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
   const [submissions, setSubmissions] = useState<QuizSubmissionRecord[]>([]);
@@ -87,40 +98,81 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     return () => unsubscribe();
   }, [authReady, isVerifiedAdmin]);
 
+  const extractAuthCode = (err: unknown): string => {
+    if (typeof err === 'object' && err !== null && 'code' in err) {
+      return String((err as { code: unknown }).code ?? '');
+    }
+    return '';
+  };
+
   const formatAuthError = (err: unknown): string => {
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code: unknown }).code)
-        : '';
+    const code = extractAuthCode(err);
     const msg = err instanceof Error ? err.message : String(err);
 
     if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
       const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-      return `Domain "${host}" is not authorized in Firebase Authentication. Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+      return `Domain "${host}" is not authorized in Firebase Authentication. Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains. [${code || 'auth/unauthorized-domain'}]`;
     }
-    if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
-      return 'The Google sign-in popup was blocked by your browser. Please allow popups for this site or use Email & Password below.';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/popup-closed-by-user' ||
+      code === 'auth/cancelled-popup-request' ||
+      msg.includes('popup-blocked') ||
+      msg.includes('popup-closed-by-user')
+    ) {
+      return `Google sign-in popup could not complete inside this frame (${code || 'popup closed'}). Open Quizera in a new browser tab below or use Email & Password sign-in.`;
+    }
+    if (code === 'auth/internal-error' || code === 'auth/network-request-failed') {
+      return `Browser blocked cross-origin popup communication or network request (${code}). Try opening Quizera in a new tab below or sign in with Email & Password.`;
     }
     if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
-      return 'Email/Password sign-in is not enabled yet for this Firebase project. Enable Email/Password in Firebase Console -> Authentication -> Sign-in method, or use Google Sign-In above.';
+      return `This sign-in provider is disabled in Firebase Console -> Authentication -> Sign-in method. Enable Google and/or Email/Password there first. [${code}]`;
     }
     if (
       code === 'auth/user-not-found' ||
       code === 'auth/invalid-credential' ||
       code === 'auth/wrong-password'
     ) {
-      return 'Invalid credentials or this admin account has not been created under Authentication -> Users yet. You can create the account below with this password, or sign in with Google above.';
+      return `Incorrect password or this admin account does not exist yet in Firebase Authentication -> Users. You can create the account below, send a password reset email, or sign in with Google. [${code}]`;
     }
     if (code === 'auth/email-already-in-use') {
-      return 'An account for this email already exists. Enter the existing password above to sign in, or click Sign in with Google.';
+      return `An account for ${ADMIN_EMAIL} already exists. Enter its password above, send a password reset email below, or sign in with Google. [${code}]`;
     }
-    return msg;
+    if (code === 'auth/too-many-requests') {
+      return `Too many sign-in or verification attempts. Wait a minute and try again, or use Google Sign-In. [${code}]`;
+    }
+    return code ? `${msg} [${code}]` : msg;
   };
+
+  useEffect(() => {
+    if (!initialAuthError) return;
+    setAuthErrorCode(extractAuthCode(initialAuthError));
+    setAuthError(formatAuthError(initialAuthError));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAuthError]);
+
+  // Auto-check email verification when user returns to this tab after clicking inbox link
+  useEffect(() => {
+    if (!isMatchingAdminEmail || currentUser?.emailVerified) return;
+    const handleFocus = async () => {
+      if (!currentUser) return;
+      try {
+        await reloadAdminUser(currentUser);
+        onUserVerifiedRefresh();
+      } catch {
+        // Ignore transient focus reload errors
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [isMatchingAdminEmail, currentUser, onUserVerifiedRefresh]);
 
   const handleGoogleLogin = async () => {
     setAuthError(null);
+    setAuthErrorCode('');
     setAuthInfo(null);
     setOfferRegistration(false);
+    setOfferReset(false);
     setAuthBusy(true);
     try {
       const cred = await signInAdminWithGoogle();
@@ -131,8 +183,22 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         );
       }
     } catch (err) {
+      setAuthErrorCode(extractAuthCode(err));
       setAuthError(formatAuthError(err));
     } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleGoogleRedirectLogin = async () => {
+    setAuthError(null);
+    setAuthErrorCode('');
+    setAuthBusy(true);
+    try {
+      await signInAdminWithGoogleRedirect();
+    } catch (err) {
+      setAuthErrorCode(extractAuthCode(err));
+      setAuthError(formatAuthError(err));
       setAuthBusy(false);
     }
   };
@@ -140,8 +206,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthErrorCode('');
     setAuthInfo(null);
     setOfferRegistration(false);
+    setOfferReset(false);
 
     if (emailInput.trim().toLowerCase() !== ADMIN_EMAIL) {
       setAuthError(`Only ${ADMIN_EMAIL} is authorized to access the Admin Panel.`);
@@ -157,16 +225,17 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       const cred = await signInAdminWithEmail(emailInput, passwordInput);
       if (!cred.user.emailVerified) {
         setAuthInfo(
-          'Signed in! One quick step left: your Email/Password account needs email verification before Firestore grants Admin read access. Click "Send Verification Email" below.'
+          'Signed in! Your Email/Password account still needs one-time email verification before Firestore unlocks scores. Click "Send Verification Email" below.'
         );
       }
     } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code: unknown }).code)
-          : '';
+      const code = extractAuthCode(err);
+      setAuthErrorCode(code);
       if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
         setOfferRegistration(true);
+        setOfferReset(true);
+      } else if (code === 'auth/wrong-password' || code === 'auth/email-already-in-use') {
+        setOfferReset(true);
       }
       setAuthError(formatAuthError(err));
     } finally {
@@ -176,6 +245,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
   const handleCreateAdminAccount = async () => {
     setAuthError(null);
+    setAuthErrorCode('');
     setAuthInfo(null);
     if (emailInput.trim().toLowerCase() !== ADMIN_EMAIL) {
       setAuthError(`Only ${ADMIN_EMAIL} can be registered.`);
@@ -189,10 +259,34 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     try {
       await registerAdminWithEmail(emailInput, passwordInput);
       setOfferRegistration(false);
+      setOfferReset(false);
       setAuthInfo(
-        `Admin account created and verification email sent to ${ADMIN_EMAIL}. Open the verification link in your inbox, then click "I Verified — Refresh Status" below.`
+        `Admin account created and verification email sent to ${ADMIN_EMAIL}. Open the verification link in your inbox, then return here (or click "I Verified — Refresh Status").`
       );
     } catch (err) {
+      const code = extractAuthCode(err);
+      setAuthErrorCode(code);
+      if (code === 'auth/email-already-in-use') {
+        setOfferRegistration(false);
+        setOfferReset(true);
+      }
+      setAuthError(formatAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    setAuthError(null);
+    setAuthInfo(null);
+    setAuthBusy(true);
+    try {
+      await sendAdminPasswordReset(ADMIN_EMAIL);
+      setAuthInfo(
+        `Password reset email sent to ${ADMIN_EMAIL}. Check your inbox (and spam folder) to set your password, then sign in again.`
+      );
+    } catch (err) {
+      setAuthErrorCode(extractAuthCode(err));
       setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
@@ -202,6 +296,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const handleSendVerification = async () => {
     if (!currentUser) return;
     setAuthError(null);
+    setAuthErrorCode('');
     setAuthInfo(null);
     setAuthBusy(true);
     try {
@@ -210,6 +305,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         `Verification link sent to ${currentUser.email}. Check your inbox (and spam folder), click the link, then press "I Verified — Refresh Status".`
       );
     } catch (err) {
+      setAuthErrorCode(extractAuthCode(err));
       setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
@@ -219,6 +315,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const handleCheckVerification = async () => {
     if (!currentUser) return;
     setAuthError(null);
+    setAuthErrorCode('');
     setAuthBusy(true);
     try {
       const refreshed = await reloadAdminUser(currentUser);
@@ -229,6 +326,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         );
       }
     } catch (err) {
+      setAuthErrorCode(extractAuthCode(err));
       setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
@@ -364,8 +462,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
   if (!authReady) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center text-sm text-slate-500">
-        Checking admin session...
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <S1000RRRevLoader
+          variant="compact"
+          title="Checking Admin Session..."
+          subtitle="Verifying instructor credentials"
+        />
       </main>
     );
   }
@@ -373,23 +475,25 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   if (!isVerifiedAdmin) {
     return (
       <main className="max-w-xl mx-auto px-4 sm:px-6 py-12">
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+          <div className="bg-carbon-950 text-white px-6 sm:px-8 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <Lock className="w-5 h-5 text-blue-600" />
-              <h1 className="font-display text-2xl font-bold text-slate-900">
+              <Lock className="w-5 h-5 text-racing-500" />
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-white">
                 Admin Panel Sign In
               </h1>
             </div>
             <button
               type="button"
               onClick={onBackToLobby}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
             </button>
           </div>
+          <div className="p-6 sm:p-8 space-y-6">
 
           <p className="text-sm text-slate-600 leading-relaxed">
             Restricted to instructor account{' '}
@@ -465,7 +569,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           )}
 
           {authInfo && (
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-950">
+            <div className="bg-racing-50 border border-racing-200 rounded-xl p-4 text-sm text-racing-950">
               {authInfo}
             </div>
           )}
@@ -477,90 +581,198 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <span>{authError}</span>
               </div>
 
-              {offerRegistration && (
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={handleCreateAdminAccount}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg cursor-pointer disabled:opacity-50"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>
-                    Create Admin Account ({ADMIN_EMAIL}) with Entered Password
-                  </span>
-                </button>
+              {authErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(window.location.hostname);
+                      setCopiedDomain(true);
+                      setTimeout(() => setCopiedDomain(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-900 bg-white border border-red-300 rounded-lg hover:bg-red-100 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{copiedDomain ? 'Copied!' : `Copy "${window.location.hostname}"`}</span>
+                  </button>
+                  <a
+                    href="https://console.firebase.google.com/project/endless-beacon-7hl8x/authentication/settings"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-red-700 rounded-lg hover:bg-red-800"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open Firebase Authorized Domains</span>
+                  </a>
+                </div>
+              )}
+
+              {(authErrorCode === 'auth/popup-blocked' ||
+                authErrorCode === 'auth/popup-closed-by-user' ||
+                authErrorCode === 'auth/cancelled-popup-request' ||
+                authErrorCode === 'auth/internal-error') &&
+                typeof window !== 'undefined' && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <a
+                      href={`${window.location.origin}/?view=admin`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-racing-600 rounded-lg hover:bg-racing-700"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Open Admin Login in New Tab</span>
+                    </a>
+                    {window.self === window.top && (
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={handleGoogleRedirectLogin}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+                      >
+                        <span>Try Redirect Sign-In</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+              {(offerRegistration || offerReset) && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {offerRegistration && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handleCreateAdminAccount}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>
+                        Create Admin Account ({ADMIN_EMAIL}) with Entered Password
+                      </span>
+                    </button>
+                  )}
+                  {offerReset && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handlePasswordReset}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-900 bg-white border border-red-300 hover:bg-red-100 rounded-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Send Password Reset Email</span>
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
 
-          {/* Primary Google Sign-In */}
-          <button
-            type="button"
-            disabled={authBusy}
-            onClick={handleGoogleLogin}
-            className="w-full flex items-center justify-center gap-2.5 px-5 py-3 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 disabled:opacity-50 cursor-pointer transition-colors"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>
-              {authBusy ? 'Signing in...' : `Sign in with Google (${ADMIN_EMAIL})`}
-            </span>
-          </button>
+          {authBusy && (
+            <S1000RRRevLoader
+              variant="compact"
+              title="Authenticating Admin..."
+              subtitle="Connecting to Firebase Authentication"
+            />
+          )}
 
-          <div className="relative py-1">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200" />
-            </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-3 text-slate-500">
-                Or sign in with Email &amp; Password
+          {/* Primary Google Sign-In */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={handleGoogleLogin}
+              className="w-full flex items-center justify-center gap-2.5 px-5 py-3 text-sm font-semibold text-white bg-racing-600 rounded-xl hover:bg-racing-700 disabled:opacity-50 cursor-pointer transition-colors"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>
+                {authBusy ? 'Signing in...' : `Sign in with Google (${ADMIN_EMAIL})`}
               </span>
-            </div>
+            </button>
+            {typeof window !== 'undefined' && window.self !== window.top && (
+              <p className="text-[11px] text-slate-500 text-center">
+                Inside an embedded preview?{' '}
+                <a
+                  href={`${window.location.origin}/?view=admin`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-racing-600 font-semibold hover:underline"
+                >
+                  Open Admin Login in a new tab
+                </a>{' '}
+                if browser popup messaging is restricted.
+              </p>
+            )}
           </div>
 
-          <form onSubmit={handleEmailLogin} className="space-y-4">
-            <div>
-              <label
-                htmlFor="admin-email"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Admin Email
-              </label>
-              <input
-                id="admin-email"
-                type="email"
-                required
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-              />
-            </div>
+          {!(isMatchingAdminEmail && !currentUser?.emailVerified) && (
+            <>
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-200" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-white px-3 text-slate-500">
+                    Or sign in with Email &amp; Password
+                  </span>
+                </div>
+              </div>
 
-            <div>
-              <label
-                htmlFor="admin-password"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Password
-              </label>
-              <input
-                id="admin-password"
-                type="password"
-                required
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Enter admin password"
-                className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-              />
-            </div>
+              <form onSubmit={handleEmailLogin} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="admin-email"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
+                    Admin Email
+                  </label>
+                  <input
+                    id="admin-email"
+                    type="email"
+                    required
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-500"
+                  />
+                </div>
 
-            <button
-              type="submit"
-              disabled={authBusy}
-              className="w-full px-5 py-2.5 text-sm font-semibold text-slate-800 bg-slate-100 border border-slate-200 rounded-xl hover:bg-slate-200 disabled:opacity-50 cursor-pointer transition-colors"
-            >
-              Sign in with Email &amp; Password
-            </button>
-          </form>
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="admin-password"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handlePasswordReset}
+                      className="text-xs font-medium text-racing-600 hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <input
+                    id="admin-password"
+                    type="password"
+                    required
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder="Enter admin password"
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-500"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="w-full px-5 py-2.5 text-sm font-semibold text-slate-800 bg-slate-100 border border-slate-200 rounded-xl hover:bg-slate-200 disabled:opacity-50 cursor-pointer transition-colors"
+                >
+                  Sign in with Email &amp; Password
+                </button>
+              </form>
+            </>
+          )}
+          </div>
         </div>
       </main>
     );
@@ -591,7 +803,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             type="button"
             disabled={filteredSubmissions.length === 0}
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-racing-600 rounded-lg hover:bg-racing-700 disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Download CSV</span>
@@ -621,7 +833,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           <span className="text-xs font-medium text-slate-500 block">
             Average Score
           </span>
-          <span className="font-mono text-2xl font-bold text-blue-600 tabular-nums mt-1 block">
+          <span className="font-mono text-2xl font-bold text-racing-600 tabular-nums mt-1 block">
             {stats.avgScore} pts
           </span>
         </div>
@@ -651,7 +863,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       )}
 
       {certNotice && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-950 flex items-center justify-between gap-3">
+        <div className="bg-racing-50 border border-racing-200 rounded-xl p-4 text-sm text-racing-950 flex items-center justify-between gap-3">
           <span>{certNotice}</span>
           <button
             type="button"
@@ -672,7 +884,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Filter by student name, roll no, or email..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-racing-500"
           />
         </div>
 
@@ -714,8 +926,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <tbody className="divide-y divide-slate-100">
               {loadingRows ? (
                 <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-slate-500">
-                    Loading student score records...
+                  <td colSpan={9} className="px-5 py-6">
+                    <S1000RRRevLoader
+                      variant="compact"
+                      title="Loading Student Score Records..."
+                      subtitle="Syncing Quizera scoreboard entries"
+                    />
                   </td>
                 </tr>
               ) : filteredSubmissions.length === 0 ? (
@@ -736,7 +952,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     <td className="px-5 py-3.5 text-xs text-slate-600">
                       {row.email || '—'}
                     </td>
-                    <td className="px-5 py-3.5 font-mono font-bold text-blue-700 tabular-nums">
+                    <td className="px-5 py-3.5 font-mono font-bold text-racing-700 tabular-nums">
                       {row.score}
                     </td>
                     <td className="px-5 py-3.5 font-mono text-slate-700 tabular-nums">
@@ -766,7 +982,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                             disabled={certSendingId === row.id}
                             onClick={() => void handleSendRowCertificate(row)}
                             title={`Email certificate to ${row.email}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-racing-700 bg-racing-50 border border-racing-200 rounded-lg hover:bg-racing-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           >
                             <Mail className="w-3.5 h-3.5" />
                             <span>

@@ -9,6 +9,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { EMAIL_PATTERN } from '../firebase';
+import { S1000RRRevLoader } from './S1000RRRevLoader';
 
 interface CertificateCardProps {
   studentName: string;
@@ -134,13 +135,21 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
     ctx.lineWidth = 4;
     ctx.strokeRect(48, 48, 1504, 1024);
 
-    ctx.strokeStyle = 'rgba(37, 99, 235, 0.28)';
+    ctx.strokeStyle = 'rgba(204, 0, 25, 0.28)';
     ctx.lineWidth = 4;
     ctx.strokeRect(78, 78, 1444, 964);
 
+    // BMW M Motorsport Tri-Color Top Bar
+    ctx.fillStyle = '#00A1E4';
+    ctx.fillRect(78, 78, 481, 10);
+    ctx.fillStyle = '#1C69D4';
+    ctx.fillRect(559, 78, 482, 10);
+    ctx.fillStyle = '#E10600';
+    ctx.fillRect(1041, 78, 481, 10);
+
     // Header brand
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#2563EB';
+    ctx.fillStyle = '#CC0019';
     ctx.font = 'bold 34px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.fillText('QUIZERA', 800, 170);
 
@@ -177,7 +186,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
     ctx.font = '27px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.fillText('for successfully completing the Quizera assessment in', 800, 595);
 
-    ctx.fillStyle = '#1D4ED8';
+    ctx.fillStyle = '#A80014';
     ctx.font = 'bold 36px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.fillText(cleanSubject, 800, 655);
 
@@ -208,7 +217,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
     ctx.fillStyle = '#64748B';
     ctx.font = 'bold 18px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.fillText('TOTAL SCORE', 1175, 775);
-    ctx.fillStyle = '#2563EB';
+    ctx.fillStyle = '#CC0019';
     ctx.font = 'bold 42px "JetBrains Mono", monospace';
     ctx.fillText(`${score} pts`, 1175, 832);
 
@@ -241,7 +250,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
     <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6 animate-pop-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-racing-50 border border-racing-200 flex items-center justify-center text-racing-600 shrink-0">
             <Award className="w-5 h-5" />
           </div>
           <div>
@@ -257,7 +266,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
         <button
           type="button"
           onClick={handleDownloadPng}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-racing-600 hover:bg-racing-700 rounded-xl cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Download className="w-4 h-4" />
           <span>Download PNG Certificate</span>
@@ -266,13 +275,15 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
 
       {/* Visual Certificate Preview Frame */}
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-10 text-center space-y-5 relative">
-        <div className="border border-blue-200/80 bg-white rounded-xl p-6 sm:p-10 space-y-5 shadow-xs">
-          <p className="text-xs font-bold tracking-[0.22em] text-blue-600 uppercase">
-            Quizera Official Credential
-          </p>
-          <h3 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
-            {tierTitle}
-          </h3>
+        <div className="border border-racing-200/80 bg-white rounded-xl overflow-hidden shadow-xs">
+          <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+          <div className="p-6 sm:p-10 space-y-5">
+            <p className="text-xs font-bold tracking-[0.22em] text-racing-600 uppercase">
+              Quizera Official Credential
+            </p>
+            <h3 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+              {tierTitle}
+            </h3>
           <div className="w-24 h-px bg-slate-200 mx-auto" />
           <p className="text-sm text-slate-500">This certificate is proudly awarded to</p>
           <div>
@@ -284,7 +295,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
             </p>
           </div>
           <p className="text-sm text-slate-600">
-            for completing <span className="font-semibold text-blue-700">{cleanSubject}</span>
+            for completing <span className="font-semibold text-racing-700">{cleanSubject}</span>
           </p>
 
           <div className="grid grid-cols-3 gap-4 max-w-lg mx-auto bg-slate-50 border border-slate-200 rounded-xl p-4">
@@ -308,7 +319,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
               <span className="text-[11px] font-semibold text-slate-500 block">
                 SCORE
               </span>
-              <span className="font-mono text-lg sm:text-xl font-bold text-blue-600 tabular-nums">
+              <span className="font-mono text-lg sm:text-xl font-bold text-racing-600 tabular-nums">
                 {score} pts
               </span>
             </div>
@@ -317,6 +328,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-3 text-xs text-slate-500 border-t border-slate-100">
             <span>Issued: {issuedDate}</span>
             <span className="font-mono">Certificate ID: {certificateId}</span>
+          </div>
           </div>
         </div>
       </div>
@@ -332,7 +344,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
               onChange={(e) => setRecipientEmail(e.target.value)}
               placeholder="student@example.com"
               aria-label="Certificate recipient email"
-              className="w-full pl-10 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600"
+              className="w-full pl-10 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600"
             />
           </div>
           <button
@@ -348,7 +360,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
               </>
             ) : (
               <>
-                <Mail className="w-4 h-4 text-blue-600" />
+                <Mail className="w-4 h-4 text-racing-600" />
                 <span>
                   {sendState === 'sent' ? 'Resend Certificate Email' : 'Send to Email'}
                 </span>
@@ -357,12 +369,20 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
           </button>
           <a
             href={mailtoHref}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-racing-700 bg-racing-50 border border-racing-200 rounded-xl hover:bg-racing-100 whitespace-nowrap shrink-0"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Open in Mail App</span>
           </a>
         </div>
+
+        {sendState === 'sending' && (
+          <S1000RRRevLoader
+            variant="compact"
+            title="Dispatching Quizera Certificate..."
+            subtitle={`Delivering verified achievement credential to ${recipientEmail}`}
+          />
+        )}
 
         {statusMessage && (
           <div

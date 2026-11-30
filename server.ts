@@ -97,22 +97,25 @@ function buildCertificateSvg(params: {
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="840" viewBox="0 0 1200 840">
   <rect width="1200" height="840" fill="#F8FAFC"/>
   <rect x="32" y="32" width="1136" height="776" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
-  <rect x="52" y="52" width="1096" height="736" rx="14" fill="none" stroke="#2563EB" stroke-width="3" stroke-opacity="0.22"/>
-  <text x="600" y="130" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" fill="#2563EB" letter-spacing="4">QUIZERA</text>
+  <rect x="52" y="52" width="1096" height="736" rx="14" fill="none" stroke="#CC0019" stroke-width="3" stroke-opacity="0.22"/>
+  <rect x="52" y="52" width="365" height="8" fill="#00A1E4"/>
+  <rect x="417" y="52" width="366" height="8" fill="#1C69D4"/>
+  <rect x="783" y="52" width="365" height="8" fill="#E10600"/>
+  <text x="600" y="130" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" fill="#CC0019" letter-spacing="4">QUIZERA</text>
   <text x="600" y="185" text-anchor="middle" font-family="Georgia, serif" font-size="44" font-weight="700" fill="#0F172A">${tier}</text>
   <line x1="360" y1="215" x2="840" y2="215" stroke="#E2E8F0" stroke-width="2"/>
   <text x="600" y="278" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#475569">This certifies that</text>
   <text x="600" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="48" font-weight="700" fill="#0F172A">${safeName}</text>
   <text x="600" y="392" text-anchor="middle" font-family="Courier New, monospace" font-size="20" fill="#334155">Roll No: ${safeRoll}</text>
   <text x="600" y="458" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" fill="#475569">has successfully completed the assessment in</text>
-  <text x="600" y="504" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#1E40AF">${safeSubject}</text>
+  <text x="600" y="504" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#A80014">${safeSubject}</text>
   <rect x="200" y="556" width="800" height="106" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
   <text x="335" y="598" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#64748B">ACCURACY</text>
   <text x="335" y="636" text-anchor="middle" font-family="Courier New, monospace" font-size="28" font-weight="700" fill="#047857">${params.accuracy}%</text>
   <text x="600" y="598" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#64748B">QUESTIONS</text>
   <text x="600" y="636" text-anchor="middle" font-family="Courier New, monospace" font-size="28" font-weight="700" fill="#0F172A">${params.correctCount}/${params.totalQuestions}</text>
   <text x="865" y="598" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#64748B">SCORE</text>
-  <text x="865" y="636" text-anchor="middle" font-family="Courier New, monospace" font-size="28" font-weight="700" fill="#2563EB">${params.score} pts</text>
+  <text x="865" y="636" text-anchor="middle" font-family="Courier New, monospace" font-size="28" font-weight="700" fill="#CC0019">${params.score} pts</text>
   <text x="120" y="732" font-family="Arial, sans-serif" font-size="15" fill="#64748B">Issued: ${safeDate}</text>
   <text x="1080" y="732" text-anchor="end" font-family="Courier New, monospace" font-size="15" fill="#64748B">ID: ${safeCertId}</text>
 </svg>`;
@@ -143,14 +146,16 @@ function buildCertificateEmailHtml(params: {
 
   return `
   <div style="font-family: Arial, Helvetica, sans-serif; background-color: #f8fafc; padding: 32px 16px; color: #0f172a;">
-    <div style="max-width: 640px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 36px; text-align: center;">
-      <p style="margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 3px; color: #2563eb; text-transform: uppercase;">Quizera</p>
+    <div style="max-width: 640px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; text-align: center;">
+      <table style="width: 100%; border-collapse: collapse; height: 6px;"><tr><td style="background:#00a1e4;width:33.33%;"></td><td style="background:#1c69d4;width:33.33%;"></td><td style="background:#e10600;width:33.34%;"></td></tr></table>
+      <div style="padding: 36px;">
+      <p style="margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 3px; color: #cc0019; text-transform: uppercase;">Quizera</p>
       <h1 style="margin: 0 0 16px; font-size: 28px; color: #0f172a;">${tier}</h1>
       <p style="margin: 0 0 10px; font-size: 15px; color: #475569;">This certifies that</p>
       <p style="margin: 0 0 6px; font-size: 30px; font-weight: 700; color: #0f172a;">${safeName}</p>
       <p style="margin: 0 0 20px; font-size: 14px; font-family: monospace; color: #334155;">Roll No: ${safeRoll}</p>
       <p style="margin: 0 0 8px; font-size: 15px; color: #475569;">has completed the assessment in</p>
-      <p style="margin: 0 0 24px; font-size: 20px; font-weight: 700; color: #1d4ed8;">${safeSubject}</p>
+      <p style="margin: 0 0 24px; font-size: 20px; font-weight: 700; color: #a80014;">${safeSubject}</p>
       <table style="width: 100%; border-collapse: collapse; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 24px;">
         <tr>
           <td style="padding: 16px; border-right: 1px solid #e2e8f0;">
@@ -163,12 +168,13 @@ function buildCertificateEmailHtml(params: {
           </td>
           <td style="padding: 16px;">
             <div style="font-size: 11px; color: #64748b; text-transform: uppercase;">Score</div>
-            <div style="font-size: 22px; font-weight: 700; color: #2563eb; margin-top: 4px;">${params.score} pts</div>
+            <div style="font-size: 22px; font-weight: 700; color: #cc0019; margin-top: 4px;">${params.score} pts</div>
           </td>
         </tr>
       </table>
       <p style="margin: 0; font-size: 12px; color: #64748b;">Issued on ${safeDate} · Certificate ID: ${safeCertId}</p>
       <p style="margin: 12px 0 0; font-size: 12px; color: #64748b;">Your vector certificate file (Quizera-Certificate.svg) is attached to this email.</p>
+      </div>
     </div>
   </div>`;
 }

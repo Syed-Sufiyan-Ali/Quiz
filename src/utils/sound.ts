@@ -73,6 +73,50 @@ class QuizAudio {
       osc.stop(now + idx * 0.06 + 0.42);
     });
   }
+
+  playEngineRev() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(1750, now + 0.55);
+    filter.connect(ctx.destination);
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+
+    // Double throttle blip sweep
+    osc1.frequency.setValueAtTime(98, now);
+    osc1.frequency.exponentialRampToValueAtTime(240, now + 0.22);
+    osc1.frequency.exponentialRampToValueAtTime(145, now + 0.34);
+    osc1.frequency.exponentialRampToValueAtTime(340, now + 0.65);
+
+    osc2.frequency.setValueAtTime(196, now);
+    osc2.frequency.exponentialRampToValueAtTime(480, now + 0.22);
+    osc2.frequency.exponentialRampToValueAtTime(290, now + 0.34);
+    osc2.frequency.exponentialRampToValueAtTime(680, now + 0.65);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.08);
+    gain.gain.setValueAtTime(0.038, now + 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(filter);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.74);
+    osc2.stop(now + 0.74);
+  }
 }
 
 export const quizAudio = new QuizAudio();

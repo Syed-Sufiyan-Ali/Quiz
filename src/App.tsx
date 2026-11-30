@@ -13,8 +13,15 @@ import {
   CustomTone,
   CustomDifficulty,
 } from './components/CustomQuizBuilder';
+import { S1000RRRevLoader } from './components/S1000RRRevLoader';
 import { quizAudio } from './utils/sound';
-import { auth, ADMIN_EMAIL, EMAIL_PATTERN, submitQuizScore } from './firebase';
+import {
+  auth,
+  ADMIN_EMAIL,
+  EMAIL_PATTERN,
+  submitQuizScore,
+  consumeAdminRedirectResult,
+} from './firebase';
 
 const QUESTION_TIME_LIMIT = 35;
 
@@ -33,7 +40,15 @@ interface ActiveSessionMeta {
 }
 
 export default function App() {
-  const [view, setView] = useState<AppView>('LOBBY');
+  const [view, setView] = useState<AppView>(() => {
+    if (
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('view') === 'admin'
+    ) {
+      return 'ADMIN';
+    }
+    return 'LOBBY';
+  });
   const [student, setStudent] = useState<StudentIdentity>({
     studentName: '',
     rollNo: '',
@@ -71,13 +86,46 @@ export default function App() {
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [redirectAuthError, setRedirectAuthError] = useState<unknown>(null);
   const [, setAuthVersion] = useState(0);
+
+  const [showIntroSplash, setShowIntroSplash] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    return true;
+  });
+  const [launchOverlaySubtitle, setLaunchOverlaySubtitle] = useState<string | null>(null);
+  const launchTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!showIntroSplash) return;
+    const t = window.setTimeout(() => setShowIntroSplash(false), 1000);
+    return () => window.clearTimeout(t);
+  }, [showIntroSplash]);
+
+  useEffect(() => {
+    return () => {
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setAuthReady(true);
     });
+    consumeAdminRedirectResult()
+      .then((res) => {
+        if (res?.user) {
+          setView('ADMIN');
+        }
+      })
+      .catch((err) => {
+        setRedirectAuthError(err);
+        setView('ADMIN');
+      });
     return () => unsubscribe();
   }, []);
 
@@ -144,7 +192,39 @@ export default function App() {
       setLifelinesLeft(3);
       setTimeLeft(QUESTION_TIME_LIMIT);
       setElapsedSeconds(0);
-      setView('PLAYING');
+
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+        launchTimerRef.current = null;
+      }
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      quizAudio.playEngineRev();
+
+      if (prefersReduced) {
+        setView('PLAYING');
+        return;
+      }
+
+      const deckLabel =
+        customMeta?.lectureLabel && customMeta.lectureLabel !== 'ALL'
+          ? customMeta.lectureLabel
+          : config.lectureFilter === 'ALL'
+            ? 'OOP Class 18 & Class 19'
+            : config.lectureFilter;
+
+      setLaunchOverlaySubtitle(
+        `${preparedDeck.length} MCQs · ${deckLabel} · Rider ${student.studentName.trim()}`
+      );
+
+      launchTimerRef.current = window.setTimeout(() => {
+        setLaunchOverlaySubtitle(null);
+        setView('PLAYING');
+        launchTimerRef.current = null;
+      }, 950);
     },
     [filteredQuestions, config.shuffleQuestions, config.lectureFilter, config.categoryFilter, student]
   );
@@ -373,6 +453,31 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {showIntroSplash && (
+        <S1000RRRevLoader
+          variant="fullscreen"
+          title="Warming Up Quizera"
+          subtitle="BMW S1000RR M Motorsport Edition"
+          onSkip={() => setShowIntroSplash(false)}
+        />
+      )}
+
+      {launchOverlaySubtitle && (
+        <S1000RRRevLoader
+          variant="fullscreen"
+          title="Full Throttle Launch"
+          subtitle={launchOverlaySubtitle}
+          onSkip={() => {
+            if (launchTimerRef.current !== null) {
+              window.clearTimeout(launchTimerRef.current);
+              launchTimerRef.current = null;
+            }
+            setLaunchOverlaySubtitle(null);
+            setView('PLAYING');
+          }}
+        />
+      )}
+
       <TopBar
         currentView={view}
         onNavigate={(nextView) => setView(nextView)}
@@ -471,6 +576,7 @@ export default function App() {
           <AdminPanelView
             currentUser={currentUser}
             authReady={authReady}
+            initialAuthError={redirectAuthError}
             onUserVerifiedRefresh={() => {
               setCurrentUser(auth.currentUser);
               setAuthVersion((v) => v + 1);
@@ -480,37 +586,40 @@ export default function App() {
         )}
       </div>
 
-      <footer className="border-t border-slate-200 bg-white mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <span>
-            Quizera · Based on OOP Class 18 (GUI) &amp; Class 19 (JDBC) plus Custom Subject Quizzes
+      <footer className="border-t border-slate-800 bg-carbon-950 text-slate-300 mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+          <span className="flex items-center gap-2">
+            <span className="inline-block h-2.5 w-4 rounded-xs bmw-m-stripe shrink-0" aria-hidden="true" />
+            <span>
+              Quizera · Based on OOP Class 18 (GUI) &amp; Class 19 (JDBC) plus Custom Subject Quizzes
+            </span>
           </span>
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => setView('CREATE')}
-              className="hover:text-slate-900 cursor-pointer"
+              className="hover:text-white cursor-pointer"
             >
               Make Your Own Quiz
             </button>
             <button
               type="button"
               onClick={() => setView('STUDY')}
-              className="hover:text-slate-900 cursor-pointer"
+              className="hover:text-white cursor-pointer"
             >
               Study Notes
             </button>
             <button
               type="button"
               onClick={() => setView('BANK')}
-              className="hover:text-slate-900 cursor-pointer"
+              className="hover:text-white cursor-pointer"
             >
               28-Question Bank
             </button>
             <button
               type="button"
               onClick={() => setView('ADMIN')}
-              className="hover:text-slate-900 cursor-pointer"
+              className="hover:text-racing-400 cursor-pointer"
             >
               Admin Panel
             </button>

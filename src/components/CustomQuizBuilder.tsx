@@ -16,6 +16,8 @@ import {
 import { QuizQuestion } from '../data/quizQuestions';
 import { StudentIdentity } from './LobbyView';
 import { EMAIL_PATTERN } from '../firebase';
+import { S1000RRRevLoader } from './S1000RRRevLoader';
+import { quizAudio } from '../utils/sound';
 
 export type CustomTone = 'Conceptual' | 'Critical Thinking' | 'Theory';
 export type CustomDifficulty = 'Easy' | 'Medium' | 'Hard';
@@ -165,6 +167,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
       return;
     }
 
+    quizAudio.playEngineRev();
     setIsGenerating(true);
     try {
       const formData = new FormData();
@@ -227,6 +230,14 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
         </button>
       </div>
 
+      {isGenerating && (
+        <S1000RRRevLoader
+          variant="panel"
+          title={`Generating ${count} ${difficulty} Questions`}
+          subtitle={`Revving through ${uploads.length} attached file${uploads.length > 1 ? 's' : ''} (${tone} mode)`}
+        />
+      )}
+
       <form onSubmit={handleGenerate} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left: Drag & Drop Upload Zone */}
         <section className="lg:col-span-7 space-y-6">
@@ -252,8 +263,8 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
             aria-label="Upload PDF, PNG, or JPG study materials"
             className={`relative rounded-2xl border-2 border-dashed p-8 sm:p-10 text-center transition-all duration-200 cursor-pointer ${
               isDragging
-                ? 'border-blue-600 bg-blue-50/70 scale-[1.01]'
-                : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-slate-50/60'
+                ? 'border-racing-600 bg-racing-50/70 scale-[1.01]'
+                : 'border-slate-300 bg-white hover:border-racing-400 hover:bg-slate-50/60'
             }`}
           >
             <input
@@ -272,8 +283,8 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
               <div
                 className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-colors ${
                   isDragging
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-blue-50 text-blue-600 animate-float-slow'
+                    ? 'bg-racing-600 text-white'
+                    : 'bg-racing-50 text-racing-600 animate-float-slow'
                 }`}
               >
                 <UploadCloud className="w-8 h-8" />
@@ -290,7 +301,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                 </p>
               </div>
 
-              <span className="inline-flex items-center px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg">
+              <span className="inline-flex items-center px-4 py-2 text-xs font-semibold text-racing-700 bg-racing-50 border border-racing-200 rounded-lg">
                 Browse Study Files
               </span>
             </div>
@@ -341,7 +352,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                             className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
                           />
                         ) : (
-                          <div className="w-11 h-11 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
+                          <div className="w-11 h-11 rounded-lg bg-racing-50 border border-racing-200 flex items-center justify-center text-racing-700 shrink-0">
                             {item.file.type === 'application/pdf' ? (
                               <FileText className="w-5 h-5" />
                             ) : (
@@ -376,7 +387,9 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
         </section>
 
         {/* Right: Quiz Controls & Student Identity */}
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
+        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+          <div className="p-6 space-y-6">
           <div className="space-y-4">
             <div>
               <label
@@ -392,7 +405,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="e.g. Database Normalization, Cell Biology"
-                className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white"
+                className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600 focus:bg-white"
               />
             </div>
 
@@ -416,7 +429,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                       onChangeStudent({ ...student, studentName: e.target.value })
                     }
                     placeholder="Ali Raza"
-                    className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white"
+                    className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600 focus:bg-white"
                   />
                 </div>
               </div>
@@ -440,7 +453,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                       onChangeStudent({ ...student, rollNo: e.target.value })
                     }
                     placeholder="BSCS-045"
-                    className="w-full pl-8 pr-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white"
+                    className="w-full pl-8 pr-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600 focus:bg-white"
                   />
                 </div>
               </div>
@@ -465,7 +478,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                     onChangeStudent({ ...student, email: e.target.value })
                   }
                   placeholder="ali@university.edu"
-                  className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white"
+                  className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600 focus:bg-white"
                 />
               </div>
             </div>
@@ -486,7 +499,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                     onClick={() => setTone(t.value)}
                     className={`text-left px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer ${
                       active
-                        ? 'bg-blue-50 border-blue-500 text-blue-950'
+                        ? 'bg-racing-50 border-racing-500 text-racing-950'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -541,7 +554,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                   onClick={() => setCount(num)}
                   className={`py-2.5 font-mono text-sm font-bold rounded-xl border transition-all tabular-nums cursor-pointer ${
                     count === num
-                      ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                      ? 'bg-racing-600 border-racing-600 text-white shadow-sm'
                       : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
@@ -568,7 +581,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
               disabled={isGenerating}
               whileHover={{ scale: isGenerating ? 1 : 1.02 }}
               whileTap={{ scale: isGenerating ? 1 : 0.98 }}
-              className="relative overflow-hidden w-full flex items-center justify-center gap-2.5 px-6 py-3.5 text-base font-bold text-white bg-blue-600 rounded-xl hover:bg-blue-700 disabled:opacity-70 cursor-pointer transition-colors shadow-md shadow-blue-600/20"
+              className="relative overflow-hidden w-full flex items-center justify-center gap-2.5 px-6 py-3.5 text-base font-bold text-white bg-racing-600 rounded-xl hover:bg-racing-700 disabled:opacity-70 cursor-pointer transition-colors shadow-md shadow-racing-600/20"
             >
               {isGenerating && (
                 <span
@@ -591,6 +604,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
             <p className="text-xs text-center text-slate-500">
               Larger sets (40–50 questions) may take 15–30 seconds to build from PDFs or images.
             </p>
+          </div>
           </div>
         </section>
       </form>

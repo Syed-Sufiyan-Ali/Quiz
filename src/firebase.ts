@@ -3,9 +3,12 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  sendPasswordResetEmail,
   reload,
   signOut,
   User,
@@ -31,8 +34,11 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('email');
+googleProvider.addScope('profile');
 googleProvider.setCustomParameters({
   login_hint: ADMIN_EMAIL,
+  prompt: 'select_account',
 });
 
 export enum OperationType {
@@ -225,6 +231,14 @@ export async function signInAdminWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
+export async function signInAdminWithGoogleRedirect() {
+  return signInWithRedirect(auth, googleProvider);
+}
+
+export async function consumeAdminRedirectResult() {
+  return getRedirectResult(auth);
+}
+
 export async function signInAdminWithEmail(email: string, password: string) {
   return signInWithEmailAndPassword(auth, email.trim(), password);
 }
@@ -233,6 +247,10 @@ export async function registerAdminWithEmail(email: string, password: string) {
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
   await sendEmailVerification(cred.user);
   return cred;
+}
+
+export async function sendAdminPasswordReset(email: string) {
+  return sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function sendAdminVerificationEmail(user: User) {

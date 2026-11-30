@@ -114,9 +114,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14 space-y-12">
       {/* Centered Hero + Student Entry & Animated Start Quiz CTA */}
       <section className="max-w-3xl mx-auto text-center space-y-6">
-        <p className="text-sm font-medium text-slate-500">
-          Quizera · OOP Class 18 &amp; Class 19 · {matchingCount} Curated MCQs
-        </p>
+        <div className="inline-flex items-center justify-center gap-2.5 text-sm font-medium text-slate-600">
+          <span className="inline-block h-2.5 w-6 rounded-xs bmw-m-stripe" aria-hidden="true" />
+          <span>Quizera · OOP Class 18 &amp; Class 19 · {matchingCount} Curated MCQs</span>
+        </div>
 
         <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 text-balance leading-[1.12]">
           Master Java GUI, JDBC &amp; Custom Study Quizzes
@@ -131,9 +132,25 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         <form
           onSubmit={handleLaunchAttempt}
           noValidate
-          className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 text-left space-y-6 mt-4"
+          className="bg-white border border-slate-200 rounded-2xl overflow-hidden text-left mt-4 shadow-sm"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+          <div className="bg-carbon-950 text-white px-6 sm:px-8 py-4 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold text-mcyan-500 uppercase tracking-wider">
+                S1000RR Race Grid Check-In
+              </p>
+              <p className="text-sm text-slate-300">
+                Register rider credentials before ignition
+              </p>
+            </div>
+            <span className="font-mono text-xs font-semibold text-racing-400 tabular-nums shrink-0">
+              {matchingCount} MCQs Ready
+            </span>
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label
                 htmlFor="student-name"
@@ -155,7 +172,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onChangeStudent({ ...student, studentName: e.target.value });
                   }}
                   placeholder="e.g. Ali Raza"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -181,7 +198,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onChangeStudent({ ...student, rollNo: e.target.value });
                   }}
                   placeholder="e.g. BSCS-2024-045"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -207,7 +224,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onChangeStudent({ ...student, email: e.target.value });
                   }}
                   placeholder="e.g. ali@university.edu"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-racing-600 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -229,7 +246,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               {/* Soft animated ambient highlight ring */}
               <motion.span
                 aria-hidden="true"
-                className="absolute -inset-1.5 rounded-2xl bg-blue-500/25 pointer-events-none"
+                className="absolute -inset-1.5 rounded-2xl bg-racing-500/25 pointer-events-none"
                 animate={{
                   scale: [1, 1.05, 1],
                   opacity: [0.55, 0.9, 0.55],
@@ -247,7 +264,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.98 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                className="relative overflow-hidden inline-flex items-center justify-center gap-3 px-10 py-4 text-base sm:text-lg font-bold text-white bg-blue-600 rounded-xl shadow-lg shadow-blue-600/25 hover:bg-blue-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 whitespace-nowrap shrink-0"
+                className="relative overflow-hidden inline-flex items-center justify-center gap-3 px-10 py-4 text-base sm:text-lg font-bold text-white bg-racing-600 rounded-xl shadow-lg shadow-racing-600/25 hover:bg-racing-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-racing-600 whitespace-nowrap shrink-0"
               >
                 {/* Animated light sweep highlight */}
                 <motion.span
@@ -280,12 +297,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenCustomQuiz}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-carbon-950 border border-slate-800 rounded-xl hover:bg-mblue-600 hover:border-mblue-600 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <UploadCloud className="w-4 h-4" />
+                <UploadCloud className="w-4 h-4 text-mcyan-500" />
                 <span>Make Your Own Quiz</span>
               </button>
             </div>
+          </div>
           </div>
         </form>
       </section>
@@ -359,7 +377,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 aria-pressed={config.timedMode}
                 className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   config.timedMode
-                    ? 'bg-blue-50 border-blue-200 text-blue-700'
+                    ? 'bg-racing-50 border-racing-200 text-racing-700'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
@@ -378,7 +396,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 aria-pressed={config.shuffleQuestions}
                 className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   config.shuffleQuestions
-                    ? 'bg-blue-50 border-blue-200 text-blue-700'
+                    ? 'bg-racing-50 border-racing-200 text-racing-700'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
@@ -429,10 +447,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </div>
       </section>
 
-      {/* Full-width 3-column Syllabus Summary Row */}
+      {/* Full-width 3-column Syllabus Summary Row with BMW M Tri-Color Accent Bars */}
       <section className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-8">
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-blue-600">Class 18 · 14 Questions</p>
+        <div className="space-y-2.5">
+          <div className="h-1 w-10 rounded-full bg-mcyan-500" aria-hidden="true" />
+          <p className="text-xs font-semibold text-mblue-600">Class 18 · 14 Questions</p>
           <h3 className="font-display text-lg font-bold text-slate-900">
             GUI Programming in Java
           </h3>
@@ -443,8 +462,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </p>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-blue-600">Class 19 · 14 Questions</p>
+        <div className="space-y-2.5">
+          <div className="h-1 w-10 rounded-full bg-mblue-500" aria-hidden="true" />
+          <p className="text-xs font-semibold text-mblue-600">Class 19 · 14 Questions</p>
           <h3 className="font-display text-lg font-bold text-slate-900">
             JDBC &amp; SQL Execution
           </h3>
@@ -455,8 +475,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </p>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-blue-600">Certificates &amp; Score Sync</p>
+        <div className="space-y-2.5">
+          <div className="h-1 w-10 rounded-full bg-racing-500" aria-hidden="true" />
+          <p className="text-xs font-semibold text-racing-600">Certificates &amp; Score Sync</p>
           <h3 className="font-display text-lg font-bold text-slate-900">
             Scoreboard &amp; Email Certificates
           </h3>

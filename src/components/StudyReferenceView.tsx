@@ -41,7 +41,7 @@ export const StudyReferenceView: React.FC<StudyReferenceViewProps> = ({
           <button
             type="button"
             onClick={onStartQuiz}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-4 py-2 text-sm font-semibold text-white bg-racing-600 rounded-lg hover:bg-racing-700 cursor-pointer whitespace-nowrap shrink-0"
           >
             Start Quiz
           </button>
@@ -93,7 +93,7 @@ export const StudyReferenceView: React.FC<StudyReferenceViewProps> = ({
               key={comp.name}
               className="bg-white border border-slate-200 rounded-xl p-4 space-y-1"
             >
-              <code className="font-mono text-sm font-semibold text-blue-700">
+              <code className="font-mono text-sm font-semibold text-racing-700">
                 {comp.name}
               </code>
               <p className="text-xs text-slate-600 leading-relaxed">{comp.purpose}</p>
@@ -122,7 +122,7 @@ export const StudyReferenceView: React.FC<StudyReferenceViewProps> = ({
             <ul className="divide-y divide-slate-100">
               {JDBC_COMPONENTS.map((item) => (
                 <li key={item.name} className="py-3 first:pt-0 last:pb-0">
-                  <code className="font-mono text-sm font-semibold text-blue-700">
+                  <code className="font-mono text-sm font-semibold text-racing-700">
                     {item.name}
                   </code>
                   <p className="text-sm text-slate-600 mt-0.5">{item.role}</p>
@@ -151,7 +151,7 @@ export const StudyReferenceView: React.FC<StudyReferenceViewProps> = ({
                       <td className="py-3 pr-3 font-mono font-semibold text-slate-900">
                         {m.method}
                       </td>
-                      <td className="py-3 pr-3 font-mono text-blue-700">
+                      <td className="py-3 pr-3 font-mono text-racing-700">
                         {m.returnType}
                       </td>
                       <td className="py-3 text-slate-600">{m.commonUse}</td>
@@ -178,7 +178,7 @@ export const StudyReferenceView: React.FC<StudyReferenceViewProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {SQL_CATEGORIES.map((cat) => (
                   <tr key={cat.code}>
-                    <td className="px-5 py-3.5 font-mono font-semibold text-blue-700">
+                    <td className="px-5 py-3.5 font-mono font-semibold text-racing-700">
                       {cat.code}
                     </td>
                     <td className="px-5 py-3.5 font-medium text-slate-900">{cat.full}</td>

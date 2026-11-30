@@ -140,79 +140,82 @@ export const QuizStage: React.FC<QuizStageProps> = ({
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
-      {/* Unobtrusive Top HUD Strip */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-5 sm:gap-6">
-          <div className="pr-2 border-r border-slate-200">
-            <span className="text-xs font-medium text-slate-500 block">Student</span>
-            <span className="text-sm font-semibold text-slate-900">
-              {studentName}{' '}
-              <span className="font-mono text-xs text-slate-500">· {rollNo}</span>
-            </span>
-          </div>
-
-          <div>
-            <span className="text-xs font-medium text-slate-500 block">Progress</span>
-            <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-              {String(currentIndex + 1).padStart(2, '0')} / {String(questions.length).padStart(2, '0')}
-            </span>
-          </div>
-
-          <div className="hidden sm:block w-36 h-2 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-blue-600 transition-transform duration-200 origin-left"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-
-          <div>
-            <span className="text-xs font-medium text-slate-500 block">Score</span>
-            <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-              {score} pts
-            </span>
-          </div>
-
-          <div>
-            <span className="text-xs font-medium text-slate-500 block">Streak</span>
-            <span className="font-mono text-sm font-bold text-amber-600 tabular-nums">
-              {streak}x
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {timedMode && !isResolved && (
-            <div
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-xs font-semibold tabular-nums ${
-                timeLeft <= 10
-                  ? 'bg-red-50 border-red-200 text-red-700'
-                  : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
-            >
-              {timeLeft <= 10 ? (
-                <AlertTriangle className="w-3.5 h-3.5" />
-              ) : (
-                <Clock className="w-3.5 h-3.5" />
-              )}
-              <span>
-                {timeLeft}s {timeLeft <= 10 ? '· LOW TIME' : ''}
+      {/* BMW S1000RR TFT Cockpit HUD Strip */}
+      <div className="bg-carbon-950 text-white border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+        <div className="bmw-m-stripe h-1 w-full" aria-hidden="true" />
+        <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-5 sm:gap-6">
+            <div className="pr-3 border-r border-slate-800">
+              <span className="text-xs font-medium text-slate-400 block">Rider</span>
+              <span className="text-sm font-semibold text-white">
+                {studentName}{' '}
+                <span className="font-mono text-xs text-slate-400">· {rollNo}</span>
               </span>
             </div>
-          )}
 
-          <button
-            type="button"
-            onClick={onToggleSound}
-            aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+            <div>
+              <span className="text-xs font-medium text-slate-400 block">Lap / Progress</span>
+              <span className="font-mono text-sm font-bold text-white tabular-nums">
+                {String(currentIndex + 1).padStart(2, '0')} / {String(questions.length).padStart(2, '0')}
+              </span>
+            </div>
+
+            <div className="hidden sm:block w-36 h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bmw-m-stripe transition-all duration-200"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+
+            <div>
+              <span className="text-xs font-medium text-slate-400 block">Score</span>
+              <span className="font-mono text-sm font-bold text-racing-400 tabular-nums">
+                {score} pts
+              </span>
+            </div>
+
+            <div>
+              <span className="text-xs font-medium text-slate-400 block">Streak</span>
+              <span className="font-mono text-sm font-bold text-mcyan-500 tabular-nums">
+                {streak}x
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {timedMode && !isResolved && (
+              <div
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-xs font-semibold tabular-nums ${
+                  timeLeft <= 10
+                    ? 'bg-racing-950 border-racing-500 text-racing-200'
+                    : 'bg-carbon-900 border-slate-700 text-slate-100'
+                }`}
+              >
+                {timeLeft <= 10 ? (
+                  <AlertTriangle className="w-3.5 h-3.5 text-racing-400" />
+                ) : (
+                  <Clock className="w-3.5 h-3.5 text-mcyan-500" />
+                )}
+                <span>
+                  {timeLeft}s {timeLeft <= 10 ? '· LOW TIME' : ''}
+                </span>
+              </div>
             )}
-            <span className="hidden sm:inline">{soundEnabled ? 'Audio On' : 'Muted'}</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-carbon-900 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-mcyan-500" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+              )}
+              <span className="hidden sm:inline">{soundEnabled ? 'Audio On' : 'Muted'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -226,7 +229,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
           {/* Unboxed Question Metadata & Action Tools */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-500">
-              <span className="font-semibold text-blue-700">{question.lecture}</span>
+              <span className="font-semibold text-racing-700">{question.lecture}</span>
               <span aria-hidden="true">·</span>
               <span className="font-medium text-slate-700">{question.category}</span>
               <span aria-hidden="true">·</span>
@@ -296,7 +299,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
               const isOptionCorrect = idx === question.correctIndex;
 
               let buttonStyle =
-                'bg-white border-slate-200 text-slate-800 hover:border-blue-400 hover:bg-blue-50/40 hover:-translate-y-0.5';
+                'bg-white border-slate-200 text-slate-800 hover:border-racing-400 hover:bg-racing-50/40 hover:-translate-y-0.5';
               let letterStyle = 'bg-slate-100 text-slate-700 border-slate-200';
               let statusLabel: string | null = null;
 
@@ -328,7 +331,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                   type="button"
                   disabled={isResolved || isEliminated}
                   onClick={() => onSelectOption(idx)}
-                  className={`w-full text-left p-4 rounded-xl border transition-all duration-150 flex items-start gap-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                  className={`w-full text-left p-4 rounded-xl border transition-all duration-150 flex items-start gap-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-racing-600 ${
                     !isResolved && !isEliminated ? 'cursor-pointer' : 'cursor-default'
                   } ${buttonStyle}`}
                 >
@@ -384,7 +387,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
               <button
                 type="button"
                 onClick={onNext}
-                className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-racing-600 rounded-lg hover:bg-racing-700 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>{isResolved ? 'Next Question' : 'Skip for Now'}</span>
                 <ChevronRight className="w-4 h-4" />
@@ -512,7 +515,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                     onClick={() => onJumpTo(idx)}
                     aria-label={`Question ${idx + 1}${flagged ? ' (flagged)' : ''}`}
                     className={`relative h-9 rounded-lg border font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer ${tileStyle} ${
-                      isCurrent ? 'ring-2 ring-blue-600 ring-offset-1' : ''
+                      isCurrent ? 'ring-2 ring-racing-600 ring-offset-1' : ''
                     }`}
                   >
                     {idx + 1}

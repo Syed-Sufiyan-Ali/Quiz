@@ -114,7 +114,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Top Score Summary Banner */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+        <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
         <div className="space-y-2.5 max-w-2xl">
           <p className="text-sm font-medium text-slate-500">
             Student: <span className="font-semibold text-slate-800">{studentName}</span> · Roll No:{' '}
@@ -154,7 +156,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
         <div className="grid grid-cols-3 gap-6 sm:gap-8 border-t lg:border-t-0 lg:border-l border-slate-100 pt-6 lg:pt-0 lg:pl-8 shrink-0">
           <div>
             <span className="text-xs font-medium text-slate-500 block">Final Score</span>
-            <span className="font-mono text-2xl font-bold text-blue-600 tabular-nums">
+            <span className="font-mono text-2xl font-bold text-racing-600 tabular-nums">
               {score}
             </span>
           </div>
@@ -170,6 +172,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               {formatTime(elapsedSeconds)}
             </span>
           </div>
+        </div>
         </div>
       </section>
 
@@ -206,7 +209,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   </div>
                   <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-blue-600 rounded-full"
+                      className="h-full bg-racing-600 rounded-full"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -233,7 +236,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   </div>
                   <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-emerald-600 rounded-full"
+                      className="h-full bg-mblue-500 rounded-full"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -249,7 +252,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
         <button
           type="button"
           onClick={onPlayAgain}
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-racing-600 rounded-xl hover:bg-racing-700 cursor-pointer whitespace-nowrap shrink-0"
         >
           <RotateCcw className="w-4 h-4" />
           <span>Play Again</span>
@@ -342,7 +345,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         Q{String(q.id).padStart(2, '0')}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-medium text-blue-700">{q.lecture}</span>
+                      <span className="font-medium text-racing-700">{q.lecture}</span>
                       <span aria-hidden="true">·</span>
                       <span>{q.category}</span>
                       <span aria-hidden="true">·</span>

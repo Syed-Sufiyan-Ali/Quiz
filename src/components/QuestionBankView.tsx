@@ -72,7 +72,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           <button
             type="button"
             onClick={onStartQuiz}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-4 py-2 text-sm font-semibold text-white bg-racing-600 rounded-lg hover:bg-racing-700 cursor-pointer whitespace-nowrap shrink-0"
           >
             Play Quiz
           </button>
@@ -129,7 +129,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search Swing, PreparedStatement..."
-              className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
+              className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-racing-500"
             />
           </div>
           <button
@@ -159,7 +159,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                     Q{String(q.id).padStart(2, '0')}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-medium text-blue-700">{q.lecture}</span>
+                  <span className="font-medium text-racing-700">{q.lecture}</span>
                   <span aria-hidden="true">·</span>
                   <span>{q.category}</span>
                   <span aria-hidden="true">·</span>

@@ -4,12 +4,30 @@
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* BMW S1000RR Racing Red & M Motorsport Palette */
+  --color-racing-50: #fff1f2;
+  --color-racing-100: #ffe0e3;
+  --color-racing-200: #ffc4ca;
+  --color-racing-400: #f22c3d;
+  --color-racing-500: #e10600;
+  --color-racing-600: #cc0019;
+  --color-racing-700: #a80014;
+  --color-racing-800: #870010;
+  --color-racing-900: #6b000d;
+  --color-racing-950: #3d0006;
+
+  --color-mblue-500: #1c69d4;
+  --color-mblue-600: #1454b0;
+  --color-mcyan-500: #00a1e4;
+  --color-carbon-900: #121826;
+  --color-carbon-950: #0b0f17;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
+    background-color: #f1f5f9;
     color: #0f172a;
   }
 
@@ -20,6 +38,18 @@
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
+}
+
+.bmw-m-stripe {
+  background: linear-gradient(
+    90deg,
+    #00a1e4 0%,
+    #00a1e4 33.33%,
+    #1c69d4 33.33%,
+    #1c69d4 66.66%,
+    #e10600 66.66%,
+    #e10600 100%
+  );
 }
 
 @keyframes floatSlow {
@@ -81,6 +111,111 @@
   }
 }
 
+/* BMW S1000RR Revving & Tire Smoke Keyframes (compositor-only) */
+@keyframes wheelSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes engineRev {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  20% {
+    transform: translateY(-1.5px) rotate(-0.6deg);
+  }
+  45% {
+    transform: translateY(0.5px) rotate(0.2deg);
+  }
+  70% {
+    transform: translateY(-2.5px) rotate(-1.1deg);
+  }
+  85% {
+    transform: translateY(0px) rotate(0.1deg);
+  }
+}
+
+@keyframes smokePlume {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px) scale(0.45);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-115px, -38px) scale(2.3);
+  }
+}
+
+@keyframes burnoutSmoke {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 4px) scale(0.55);
+  }
+  22% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-145px, -22px) scale(2.6);
+  }
+}
+
+@keyframes exhaustPulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scaleX(0.85) scaleY(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.35) scaleY(1.18);
+  }
+}
+
+@keyframes trackDash {
+  0% {
+    transform: translateX(60px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(-220px);
+    opacity: 0;
+  }
+}
+
+@keyframes tachNeedle {
+  0% {
+    transform: rotate(-110deg);
+  }
+  38% {
+    transform: rotate(45deg);
+  }
+  52% {
+    transform: rotate(22deg);
+  }
+  78% {
+    transform: rotate(62deg);
+  }
+  90% {
+    transform: rotate(52deg);
+  }
+  100% {
+    transform: rotate(66deg);
+  }
+}
+
 .animate-float-slow {
   animation: floatSlow 3.2s ease-in-out infinite;
 }
@@ -99,6 +234,54 @@
 
 .animate-shimmer-sweep {
   animation: shimmerSweep 1.6s ease-in-out infinite;
+}
+
+.animate-wheel-spin {
+  animation: wheelSpin 0.26s linear infinite;
+}
+
+.animate-engine-rev {
+  animation: engineRev 0.42s ease-in-out infinite;
+}
+
+.animate-smoke-plume-1 {
+  animation: smokePlume 1.15s ease-out infinite;
+}
+
+.animate-smoke-plume-2 {
+  animation: smokePlume 1.35s ease-out 0.38s infinite;
+}
+
+.animate-smoke-plume-3 {
+  animation: smokePlume 1.25s ease-out 0.72s infinite;
+}
+
+.animate-burnout-1 {
+  animation: burnoutSmoke 1.05s ease-out infinite;
+}
+
+.animate-burnout-2 {
+  animation: burnoutSmoke 1.2s ease-out 0.3s infinite;
+}
+
+.animate-burnout-3 {
+  animation: burnoutSmoke 1.1s ease-out 0.62s infinite;
+}
+
+.animate-exhaust-pulse {
+  animation: exhaustPulse 0.18s ease-in-out infinite;
+}
+
+.animate-track-dash-1 {
+  animation: trackDash 0.45s linear infinite;
+}
+
+.animate-track-dash-2 {
+  animation: trackDash 0.55s linear 0.2s infinite;
+}
+
+.animate-tach-needle {
+  animation: tachNeedle 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate;
 }
 
 @media (prefers-reduced-motion: reduce) {
