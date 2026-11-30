@@ -1,0 +1,6 @@
+{
+  "name": "Java OOP Quiz Studio: GUI & JDBC",
+  "description": "An interactive 28-question conceptual, theoretical, and scenario-based MCQ quiz game covering Java GUI Programming (AWT, Swing, JavaFX) and JDBC Database Connectivity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

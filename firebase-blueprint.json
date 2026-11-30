@@ -1,0 +1,84 @@
+{
+  "entities": {
+    "Submission": {
+      "title": "Quiz Submission",
+      "description": "A student's completed Java GUI and JDBC quiz score record.",
+      "type": "object",
+      "properties": {
+        "studentName": {
+          "type": "string",
+          "description": "Student full name or username.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "rollNo": {
+          "type": "string",
+          "description": "Student academic roll number.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-\\/\\. ]+$"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Total points scored in the quiz session."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Number of questions answered correctly."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total number of questions in the quiz deck."
+        },
+        "accuracy": {
+          "type": "integer",
+          "description": "Percentage accuracy from 0 to 100."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Longest consecutive correct answer streak."
+        },
+        "elapsedSeconds": {
+          "type": "integer",
+          "description": "Total time taken in seconds."
+        },
+        "lectureFilter": {
+          "type": "string",
+          "description": "Lecture filter selected for the session.",
+          "enum": ["ALL", "Class 18: Java GUI", "Class 19: JDBC & SQL"]
+        },
+        "categoryFilter": {
+          "type": "string",
+          "description": "Question type filter selected for the session.",
+          "enum": ["ALL", "Conceptual", "Theory", "Scenario-Based"]
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the quiz score was submitted."
+        }
+      },
+      "required": [
+        "studentName",
+        "rollNo",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "accuracy",
+        "bestStreak",
+        "elapsedSeconds",
+        "lectureFilter",
+        "categoryFilter",
+        "submittedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/Submission"
+      },
+      "description": "Stores immutable student quiz score submissions readable and manageable only by the verified admin."
+    }
+  }
+}

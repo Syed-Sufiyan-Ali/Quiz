@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'syedsufiyanali2007890@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+        'studentName',
+        'rollNo',
+        'score',
+        'correctCount',
+        'totalQuestions',
+        'accuracy',
+        'bestStreak',
+        'elapsedSeconds',
+        'lectureFilter',
+        'categoryFilter',
+        'submittedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'studentName',
+        'rollNo',
+        'score',
+        'correctCount',
+        'totalQuestions',
+        'accuracy',
+        'bestStreak',
+        'elapsedSeconds',
+        'lectureFilter',
+        'categoryFilter',
+        'submittedAt'
+      ]) &&
+      data.studentName is string &&
+      data.studentName.size() >= 2 &&
+      data.studentName.size() <= 60 &&
+      data.rollNo is string &&
+      data.rollNo.size() >= 2 &&
+      data.rollNo.size() <= 32 &&
+      data.rollNo.matches('^[a-zA-Z0-9_\\-\\/\\. ]+$') &&
+      data.score is int &&
+      data.score >= 0 &&
+      data.score <= 10000 &&
+      data.correctCount is int &&
+      data.correctCount >= 0 &&
+      data.correctCount <= 28 &&
+      data.totalQuestions is int &&
+      data.totalQuestions >= 1 &&
+      data.totalQuestions <= 28 &&
+      data.correctCount <= data.totalQuestions &&
+      data.accuracy is int &&
+      data.accuracy >= 0 &&
+      data.accuracy <= 100 &&
+      data.bestStreak is int &&
+      data.bestStreak >= 0 &&
+      data.bestStreak <= 28 &&
+      data.elapsedSeconds is int &&
+      data.elapsedSeconds >= 0 &&
+      data.elapsedSeconds <= 86400 &&
+      data.lectureFilter is string &&
+      data.lectureFilter.size() >= 3 &&
+      data.lectureFilter.size() <= 30 &&
+      data.lectureFilter in ['ALL', 'Class 18: Java GUI', 'Class 19: JDBC & SQL'] &&
+      data.categoryFilter is string &&
+      data.categoryFilter.size() >= 3 &&
+      data.categoryFilter.size() <= 20 &&
+      data.categoryFilter in ['ALL', 'Conceptual', 'Theory', 'Scenario-Based'] &&
+      data.submittedAt is timestamp;
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if isAdmin() && isValidId(submissionId);
+      allow list: if isAdmin();
+      allow create: if isValidId(submissionId) &&
+        isValidSubmission(incoming()) &&
+        incoming().submittedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+  }
+}

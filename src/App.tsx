@@ -1,0 +1,448 @@
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { QUIZ_QUESTIONS, QuizQuestion } from './data/quizQuestions';
+import { TopBar, AppView } from './components/TopBar';
+import { LobbyView, QuizConfig, StudentIdentity } from './components/LobbyView';
+import { QuizStage, QuestionAttempt } from './components/QuizStage';
+import { ResultsView } from './components/ResultsView';
+import { QuestionBankView } from './components/QuestionBankView';
+import { StudyReferenceView } from './components/StudyReferenceView';
+import { AdminPanelView } from './components/AdminPanelView';
+import { quizAudio } from './utils/sound';
+import { auth, ADMIN_EMAIL, submitQuizScore } from './firebase';
+
+const QUESTION_TIME_LIMIT = 35;
+
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export default function App() {
+  const [view, setView] = useState<AppView>('LOBBY');
+  const [student, setStudent] = useState<StudentIdentity>({
+    studentName: '',
+    rollNo: '',
+  });
+  const [config, setConfig] = useState<QuizConfig>({
+    lectureFilter: 'ALL',
+    categoryFilter: 'ALL',
+    timedMode: false,
+    shuffleQuestions: false,
+    soundEnabled: true,
+  });
+
+  const [activeDeck, setActiveDeck] = useState<QuizQuestion[]>(QUIZ_QUESTIONS);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [attempts, setAttempts] = useState<Record<number, QuestionAttempt>>({});
+  const [flaggedIds, setFlaggedIds] = useState<Set<number>>(new Set());
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [lifelinesLeft, setLifelinesLeft] = useState(3);
+  const [timeLeft, setTimeLeft] = useState(QUESTION_TIME_LIMIT);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const hasSubmittedRef = useRef(false);
+
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const isAdminSignedIn =
+    Boolean(currentUser) &&
+    currentUser?.email?.toLowerCase() === ADMIN_EMAIL &&
+    currentUser?.emailVerified === true;
+
+  // Sync audio preference
+  useEffect(() => {
+    quizAudio.enabled = config.soundEnabled;
+  }, [config.soundEnabled]);
+
+  const filteredQuestions = useMemo(() => {
+    return QUIZ_QUESTIONS.filter((q) => {
+      const matchLecture =
+        config.lectureFilter === 'ALL' || q.lecture === config.lectureFilter;
+      const matchCategory =
+        config.categoryFilter === 'ALL' || q.category === config.categoryFilter;
+      return matchLecture && matchCategory;
+    });
+  }, [config.lectureFilter, config.categoryFilter]);
+
+  const startSession = useCallback(
+    (customDeck?: QuizQuestion[]) => {
+      if (student.studentName.trim().length < 2 || student.rollNo.trim().length < 2) {
+        setView('LOBBY');
+        return;
+      }
+
+      const baseDeck = customDeck ?? filteredQuestions;
+      if (baseDeck.length === 0) return;
+
+      const preparedDeck = config.shuffleQuestions
+        ? shuffleArray(baseDeck)
+        : [...baseDeck];
+
+      hasSubmittedRef.current = false;
+      setSaveStatus('idle');
+      setSaveError(null);
+      setActiveDeck(preparedDeck);
+      setCurrentIndex(0);
+      setAttempts({});
+      setFlaggedIds(new Set());
+      setScore(0);
+      setStreak(0);
+      setBestStreak(0);
+      setLifelinesLeft(3);
+      setTimeLeft(QUESTION_TIME_LIMIT);
+      setElapsedSeconds(0);
+      setView('PLAYING');
+    },
+    [filteredQuestions, config.shuffleQuestions, student]
+  );
+
+  const persistScore = useCallback(async () => {
+    if (hasSubmittedRef.current) return;
+    hasSubmittedRef.current = true;
+    setSaveStatus('saving');
+    setSaveError(null);
+
+    const correctCount = activeDeck.filter(
+      (q) => attempts[q.id]?.selectedIndex === q.correctIndex
+    ).length;
+    const accuracy =
+      activeDeck.length > 0
+        ? Math.round((correctCount / activeDeck.length) * 100)
+        : 0;
+
+    try {
+      await submitQuizScore({
+        studentName: student.studentName,
+        rollNo: student.rollNo,
+        score,
+        correctCount,
+        totalQuestions: activeDeck.length,
+        accuracy,
+        bestStreak,
+        elapsedSeconds,
+        lectureFilter: config.lectureFilter,
+        categoryFilter: config.categoryFilter,
+      });
+      setSaveStatus('saved');
+    } catch (err) {
+      hasSubmittedRef.current = false;
+      setSaveStatus('error');
+      setSaveError(
+        err instanceof Error ? err.message : 'Unable to save score right now.'
+      );
+    }
+  }, [
+    activeDeck,
+    attempts,
+    student,
+    score,
+    bestStreak,
+    elapsedSeconds,
+    config.lectureFilter,
+    config.categoryFilter,
+  ]);
+
+  const finishSession = useCallback(() => {
+    quizAudio.playComplete();
+    setView('RESULTS');
+    void persistScore();
+  }, [persistScore]);
+
+  // Total session elapsed timer
+  useEffect(() => {
+    if (view !== 'PLAYING') return;
+    const interval = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [view]);
+
+  // Per-question countdown timer (when timedMode is enabled)
+  const currentQuestion = activeDeck[currentIndex];
+  const currentAttempt = currentQuestion ? attempts[currentQuestion.id] : undefined;
+  const isCurrentResolved =
+    currentAttempt !== undefined &&
+    (currentAttempt.selectedIndex !== null || Boolean(currentAttempt.timedOut));
+
+  useEffect(() => {
+    if (view !== 'PLAYING' || !config.timedMode || isCurrentResolved || !currentQuestion) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          quizAudio.playIncorrect();
+          setStreak(0);
+          setAttempts((prevAttempts) => ({
+            ...prevAttempts,
+            [currentQuestion.id]: {
+              ...prevAttempts[currentQuestion.id],
+              selectedIndex: null,
+              timedOut: true,
+              pointsEarned: 0,
+            },
+          }));
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [view, config.timedMode, isCurrentResolved, currentQuestion]);
+
+  const handleSelectOption = useCallback(
+    (optionIndex: number) => {
+      if (!currentQuestion || isCurrentResolved) return;
+
+      const isRight = optionIndex === currentQuestion.correctIndex;
+      let earned = 0;
+
+      if (isRight) {
+        const nextStreak = streak + 1;
+        const streakBonus = Math.min((nextStreak - 1) * 25, 100);
+        const speedBonus = config.timedMode ? Math.round(timeLeft * 1.5) : 0;
+        const hintPenalty = currentAttempt?.usedHint ? 15 : 0;
+        earned = Math.max(50, 100 + streakBonus + speedBonus - hintPenalty);
+
+        setScore((prev) => prev + earned);
+        setStreak(nextStreak);
+        setBestStreak((prev) => Math.max(prev, nextStreak));
+        quizAudio.playCorrect();
+      } else {
+        setStreak(0);
+        quizAudio.playIncorrect();
+      }
+
+      setAttempts((prev) => ({
+        ...prev,
+        [currentQuestion.id]: {
+          ...prev[currentQuestion.id],
+          selectedIndex: optionIndex,
+          timedOut: false,
+          pointsEarned: earned,
+        },
+      }));
+    },
+    [
+      currentQuestion,
+      isCurrentResolved,
+      streak,
+      config.timedMode,
+      timeLeft,
+      currentAttempt?.usedHint,
+    ]
+  );
+
+  const handleUseFiftyFifty = useCallback(() => {
+    if (!currentQuestion || isCurrentResolved || lifelinesLeft <= 0) return;
+    if ((currentAttempt?.eliminatedIndices?.length ?? 0) > 0) return;
+
+    const wrongIndices = [0, 1, 2, 3].filter(
+      (i) => i !== currentQuestion.correctIndex
+    );
+    const toEliminate = shuffleArray(wrongIndices).slice(0, 2);
+
+    setLifelinesLeft((prev) => Math.max(0, prev - 1));
+    setAttempts((prev) => {
+      const existing = prev[currentQuestion.id] ?? {
+        selectedIndex: null,
+        pointsEarned: 0,
+      };
+      return {
+        ...prev,
+        [currentQuestion.id]: {
+          ...existing,
+          eliminatedIndices: toEliminate,
+        },
+      };
+    });
+  }, [currentQuestion, isCurrentResolved, lifelinesLeft, currentAttempt]);
+
+  const handleToggleHint = useCallback(() => {
+    if (!currentQuestion || isCurrentResolved) return;
+    setAttempts((prev) => {
+      const existing = prev[currentQuestion.id] ?? {
+        selectedIndex: null,
+        pointsEarned: 0,
+      };
+      return {
+        ...prev,
+        [currentQuestion.id]: {
+          ...existing,
+          usedHint: true,
+        },
+      };
+    });
+  }, [currentQuestion, isCurrentResolved]);
+
+  const handleToggleFlag = useCallback((questionId: number) => {
+    setFlaggedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(questionId)) next.delete(questionId);
+      else next.add(questionId);
+      return next;
+    });
+  }, []);
+
+  const jumpToQuestion = useCallback((index: number) => {
+    setCurrentIndex(index);
+    setTimeLeft(QUESTION_TIME_LIMIT);
+  }, []);
+
+  const handleNext = useCallback(() => {
+    if (currentIndex < activeDeck.length - 1) {
+      jumpToQuestion(currentIndex + 1);
+    }
+  }, [currentIndex, activeDeck.length, jumpToQuestion]);
+
+  const handlePrev = useCallback(() => {
+    if (currentIndex > 0) {
+      jumpToQuestion(currentIndex - 1);
+    }
+  }, [currentIndex, jumpToQuestion]);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <TopBar
+        currentView={view}
+        onNavigate={(nextView) => setView(nextView)}
+        isAdminSignedIn={isAdminSignedIn}
+      />
+
+      <div className="flex-1">
+        {view === 'LOBBY' && (
+          <LobbyView
+            config={config}
+            student={student}
+            matchingCount={filteredQuestions.length}
+            onChangeConfig={setConfig}
+            onChangeStudent={setStudent}
+            onStartQuiz={() => startSession()}
+            onOpenStudy={() => setView('STUDY')}
+            onOpenBank={() => setView('BANK')}
+          />
+        )}
+
+        {view === 'PLAYING' && currentQuestion && (
+          <QuizStage
+            studentName={student.studentName}
+            rollNo={student.rollNo}
+            questions={activeDeck}
+            currentIndex={currentIndex}
+            attempts={attempts}
+            flaggedIds={flaggedIds}
+            score={score}
+            streak={streak}
+            lifelinesLeft={lifelinesLeft}
+            timedMode={config.timedMode}
+            timeLeft={timeLeft}
+            soundEnabled={config.soundEnabled}
+            onToggleSound={() =>
+              setConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+            }
+            onSelectOption={handleSelectOption}
+            onUseFiftyFifty={handleUseFiftyFifty}
+            onToggleHint={handleToggleHint}
+            onToggleFlag={handleToggleFlag}
+            onJumpTo={jumpToQuestion}
+            onNext={handleNext}
+            onPrev={handlePrev}
+            onFinish={finishSession}
+          />
+        )}
+
+        {view === 'RESULTS' && (
+          <ResultsView
+            studentName={student.studentName}
+            rollNo={student.rollNo}
+            saveStatus={saveStatus}
+            saveError={saveError}
+            onRetrySave={() => void persistScore()}
+            questions={activeDeck}
+            attempts={attempts}
+            flaggedIds={flaggedIds}
+            score={score}
+            bestStreak={bestStreak}
+            elapsedSeconds={elapsedSeconds}
+            onPlayAgain={() => startSession()}
+            onRetryMissed={(missed) => startSession(missed)}
+            onOpenStudy={() => setView('STUDY')}
+          />
+        )}
+
+        {view === 'BANK' && (
+          <QuestionBankView
+            onBackToLobby={() => setView('LOBBY')}
+            onStartQuiz={() => startSession()}
+          />
+        )}
+
+        {view === 'STUDY' && (
+          <StudyReferenceView
+            onBackToLobby={() => setView('LOBBY')}
+            onStartQuiz={() => startSession()}
+          />
+        )}
+
+        {view === 'ADMIN' && (
+          <AdminPanelView
+            currentUser={currentUser}
+            authReady={authReady}
+            onBackToLobby={() => setView('LOBBY')}
+          />
+        )}
+      </div>
+
+      <footer className="border-t border-slate-200 bg-white mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <span>
+            Java OOP Quiz Studio · Based on OOP Class 18 (GUI Programming) &amp; Class 19 (JDBC)
+          </span>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setView('STUDY')}
+              className="hover:text-slate-900 cursor-pointer"
+            >
+              Study Notes
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('BANK')}
+              className="hover:text-slate-900 cursor-pointer"
+            >
+              28-Question Bank
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('ADMIN')}
+              className="hover:text-slate-900 cursor-pointer"
+            >
+              Admin Panel
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
