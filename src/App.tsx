@@ -53,6 +53,7 @@ export default function App() {
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [, setAuthVersion] = useState(0);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -408,6 +409,10 @@ export default function App() {
           <AdminPanelView
             currentUser={currentUser}
             authReady={authReady}
+            onUserVerifiedRefresh={() => {
+              setCurrentUser(auth.currentUser);
+              setAuthVersion((v) => v + 1);
+            }}
             onBackToLobby={() => setView('LOBBY')}
           />
         )}

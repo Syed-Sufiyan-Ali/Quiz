@@ -4,7 +4,11 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  reload,
   signOut,
+  User,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -213,6 +217,22 @@ export async function signInAdminWithGoogle() {
 
 export async function signInAdminWithEmail(email: string, password: string) {
   return signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export async function registerAdminWithEmail(email: string, password: string) {
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  await sendEmailVerification(cred.user);
+  return cred;
+}
+
+export async function sendAdminVerificationEmail(user: User) {
+  return sendEmailVerification(user);
+}
+
+export async function reloadAdminUser(user: User) {
+  await reload(user);
+  await user.getIdToken(true);
+  return auth.currentUser;
 }
 
 export async function signOutAdmin() {

@@ -9,6 +9,9 @@ import {
   ArrowLeft,
   AlertCircle,
   Lock,
+  MailCheck,
+  RefreshCw,
+  UserPlus,
 } from 'lucide-react';
 import {
   ADMIN_EMAIL,
@@ -17,23 +20,30 @@ import {
   deleteSubmissionRecord,
   signInAdminWithGoogle,
   signInAdminWithEmail,
+  registerAdminWithEmail,
+  sendAdminVerificationEmail,
+  reloadAdminUser,
   signOutAdmin,
 } from '../firebase';
 
 interface AdminPanelViewProps {
   currentUser: User | null;
   authReady: boolean;
+  onUserVerifiedRefresh: () => void;
   onBackToLobby: () => void;
 }
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   currentUser,
   authReady,
+  onUserVerifiedRefresh,
   onBackToLobby,
 }) => {
   const [emailInput, setEmailInput] = useState(ADMIN_EMAIL);
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authInfo, setAuthInfo] = useState<string | null>(null);
+  const [offerRegistration, setOfferRegistration] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
   const [submissions, setSubmissions] = useState<QuizSubmissionRecord[]>([]);
@@ -43,10 +53,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [lectureFilter, setLectureFilter] = useState<string>('ALL');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const isMatchingAdminEmail =
+    Boolean(currentUser) && currentUser?.email?.toLowerCase() === ADMIN_EMAIL;
   const isVerifiedAdmin =
-    Boolean(currentUser) &&
-    currentUser?.email?.toLowerCase() === ADMIN_EMAIL &&
-    currentUser?.emailVerified === true;
+    isMatchingAdminEmail && currentUser?.emailVerified === true;
 
   useEffect(() => {
     if (!authReady || !isVerifiedAdmin) {
@@ -74,8 +84,40 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     return () => unsubscribe();
   }, [authReady, isVerifiedAdmin]);
 
+  const formatAuthError = (err: unknown): string => {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : '';
+    const msg = err instanceof Error ? err.message : String(err);
+
+    if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Domain "${host}" is not authorized in Firebase Authentication. Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+    }
+    if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+      return 'The Google sign-in popup was blocked by your browser. Please allow popups for this site or use Email & Password below.';
+    }
+    if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
+      return 'Email/Password sign-in is not enabled yet for this Firebase project. Enable Email/Password in Firebase Console -> Authentication -> Sign-in method, or use Google Sign-In above.';
+    }
+    if (
+      code === 'auth/user-not-found' ||
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password'
+    ) {
+      return 'Invalid credentials or this admin account has not been created under Authentication -> Users yet. You can create the account below with this password, or sign in with Google above.';
+    }
+    if (code === 'auth/email-already-in-use') {
+      return 'An account for this email already exists. Enter the existing password above to sign in, or click Sign in with Google.';
+    }
+    return msg;
+  };
+
   const handleGoogleLogin = async () => {
     setAuthError(null);
+    setAuthInfo(null);
+    setOfferRegistration(false);
     setAuthBusy(true);
     try {
       const cred = await signInAdminWithGoogle();
@@ -86,9 +128,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         );
       }
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'Google sign-in failed.'
-      );
+      setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
     }
@@ -97,6 +137,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthInfo(null);
+    setOfferRegistration(false);
+
     if (emailInput.trim().toLowerCase() !== ADMIN_EMAIL) {
       setAuthError(`Only ${ADMIN_EMAIL} is authorized to access the Admin Panel.`);
       return;
@@ -110,24 +153,80 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     try {
       const cred = await signInAdminWithEmail(emailInput, passwordInput);
       if (!cred.user.emailVerified) {
-        await signOutAdmin();
-        setAuthError(
-          'Your email/password account is not marked as verified in Firebase Authentication. Please sign in with Google above or verify your email in Firebase Console.'
+        setAuthInfo(
+          'Signed in! One quick step left: your Email/Password account needs email verification before Firestore grants Admin read access. Click "Send Verification Email" below.'
         );
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (
-        msg.includes('operation-not-allowed') ||
-        msg.includes('user-not-found') ||
-        msg.includes('invalid-credential')
-      ) {
-        setAuthError(
-          'Email/Password login is either not enabled in Firebase Console or the password is not registered for this email yet. You can sign in immediately using the "Sign in with Google" button above, or enable Email/Password in Firebase Console -> Authentication -> Sign-in method.'
-        );
-      } else {
-        setAuthError(msg);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+        setOfferRegistration(true);
       }
+      setAuthError(formatAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleCreateAdminAccount = async () => {
+    setAuthError(null);
+    setAuthInfo(null);
+    if (emailInput.trim().toLowerCase() !== ADMIN_EMAIL) {
+      setAuthError(`Only ${ADMIN_EMAIL} can be registered.`);
+      return;
+    }
+    if (passwordInput.length < 6) {
+      setAuthError('Password must be at least 6 characters.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await registerAdminWithEmail(emailInput, passwordInput);
+      setOfferRegistration(false);
+      setAuthInfo(
+        `Admin account created and verification email sent to ${ADMIN_EMAIL}. Open the verification link in your inbox, then click "I Verified — Refresh Status" below.`
+      );
+    } catch (err) {
+      setAuthError(formatAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSendVerification = async () => {
+    if (!currentUser) return;
+    setAuthError(null);
+    setAuthInfo(null);
+    setAuthBusy(true);
+    try {
+      await sendAdminVerificationEmail(currentUser);
+      setAuthInfo(
+        `Verification link sent to ${currentUser.email}. Check your inbox (and spam folder), click the link, then press "I Verified — Refresh Status".`
+      );
+    } catch (err) {
+      setAuthError(formatAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    if (!currentUser) return;
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const refreshed = await reloadAdminUser(currentUser);
+      onUserVerifiedRefresh();
+      if (!refreshed?.emailVerified) {
+        setAuthError(
+          'Email is still marked unverified. Make sure you clicked the link in your email inbox, then try again—or sign in directly with Google.'
+        );
+      }
+    } catch (err) {
+      setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
     }
@@ -254,12 +353,60 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             . Sign in to view student scores, roll numbers, and export reports.
           </p>
 
-          {currentUser && !isVerifiedAdmin && (
+          {/* Signed in with matching admin email, but email is not verified yet */}
+          {isMatchingAdminEmail && !currentUser?.emailVerified && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 space-y-4">
+              <div className="flex items-start gap-2.5 text-sm text-amber-950">
+                <MailCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    Verify {currentUser?.email} to Unlock Scoreboard
+                  </p>
+                  <p className="text-xs text-amber-900 leading-relaxed">
+                    Your password worked, and Firebase requires your email to be
+                    verified before granting Firestore Admin read access. Send the
+                    verification link below, click it in your inbox, then refresh.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={handleSendVerification}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  <MailCheck className="w-3.5 h-3.5" />
+                  <span>Send Verification Email</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={handleCheckVerification}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>I Verified — Refresh Status</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => signOutAdmin()}
+                  className="text-xs font-semibold text-amber-900 underline ml-auto cursor-pointer"
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Signed in with a different email */}
+          {currentUser && !isMatchingAdminEmail && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-950 flex items-start justify-between gap-3">
               <span>
                 Currently signed in as{' '}
                 <strong>{currentUser.email ?? 'Unknown'}</strong>, which does not
-                have verified admin access.
+                have admin access.
               </span>
               <button
                 type="button"
@@ -271,10 +418,32 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </div>
           )}
 
+          {authInfo && (
+            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-950">
+              {authInfo}
+            </div>
+          )}
+
           {authError && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-900 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
-              <span>{authError}</span>
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-900 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                <span>{authError}</span>
+              </div>
+
+              {offerRegistration && (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={handleCreateAdminAccount}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>
+                    Create Admin Account ({ADMIN_EMAIL}) with Entered Password
+                  </span>
+                </button>
+              )}
             </div>
           )}
 
