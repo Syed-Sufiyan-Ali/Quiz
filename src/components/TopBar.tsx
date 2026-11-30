@@ -1,7 +1,7 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 
-export type AppView = 'LOBBY' | 'PLAYING' | 'RESULTS' | 'BANK' | 'STUDY' | 'ADMIN';
+export type AppView = 'LOBBY' | 'CREATE' | 'PLAYING' | 'RESULTS' | 'BANK' | 'STUDY' | 'ADMIN';
 
 interface TopBarProps {
   currentView: AppView;
@@ -23,7 +23,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={() => onNavigate('LOBBY')}
           className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:text-blue-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 cursor-pointer"
         >
-          Java OOP Quiz Studio
+          Quizera
         </button>
 
         {/* Zone 2: Clean single-line text nav links */}
@@ -38,6 +38,17 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             Quiz Setup
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('CREATE')}
+            className={`whitespace-nowrap shrink-0 py-1 transition-colors cursor-pointer border-b-2 ${
+              currentView === 'CREATE'
+                ? 'text-slate-900 border-blue-600'
+                : 'text-slate-600 border-transparent hover:text-slate-900'
+            }`}
+          >
+            Make Your Own Quiz
           </button>
           <button
             type="button"
@@ -77,11 +88,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('ADMIN')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-              currentView === 'ADMIN'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-900 text-white hover:bg-slate-800'
-            }`}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 bg-slate-900 text-white hover:bg-slate-800"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>{isAdminSignedIn ? 'Admin Panel' : 'Admin Login'}</span>
@@ -90,7 +97,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Compact mobile nav row */}
-      <div className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center justify-center gap-6 text-xs font-medium bg-slate-50">
+      <div className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center justify-center gap-5 text-xs font-medium bg-slate-50">
         <button
           type="button"
           onClick={() => onNavigate('LOBBY')}
@@ -99,6 +106,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           }`}
         >
           Quiz Setup
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('CREATE')}
+          className={`whitespace-nowrap shrink-0 cursor-pointer ${
+            currentView === 'CREATE' ? 'text-blue-600 font-semibold' : 'text-slate-600'
+          }`}
+        >
+          Make Your Own Quiz
         </button>
         <button
           type="button"

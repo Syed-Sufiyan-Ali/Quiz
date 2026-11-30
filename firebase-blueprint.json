@@ -2,7 +2,7 @@
   "entities": {
     "Submission": {
       "title": "Quiz Submission",
-      "description": "A student's completed Java GUI and JDBC quiz score record.",
+      "description": "A student's completed quiz score record (built-in OOP lectures or custom uploaded subject).",
       "type": "object",
       "properties": {
         "studentName": {
@@ -18,6 +18,14 @@
           "maxLength": 32,
           "pattern": "^[a-zA-Z0-9_\\-\\/\\. ]+$"
         },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Student email address for certificate delivery.",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
         "score": {
           "type": "integer",
           "description": "Total points scored in the quiz session."
@@ -28,7 +36,7 @@
         },
         "totalQuestions": {
           "type": "integer",
-          "description": "Total number of questions in the quiz deck."
+          "description": "Total number of questions in the quiz deck (1 to 50)."
         },
         "accuracy": {
           "type": "integer",
@@ -44,13 +52,14 @@
         },
         "lectureFilter": {
           "type": "string",
-          "description": "Lecture filter selected for the session.",
-          "enum": ["ALL", "Class 18: Java GUI", "Class 19: JDBC & SQL"]
+          "description": "Lecture scope or custom uploaded subject title.",
+          "minLength": 2,
+          "maxLength": 80
         },
         "categoryFilter": {
           "type": "string",
-          "description": "Question type filter selected for the session.",
-          "enum": ["ALL", "Conceptual", "Theory", "Scenario-Based"]
+          "description": "Question tone or category filter selected for the session.",
+          "enum": ["ALL", "Conceptual", "Critical Thinking", "Theory", "Scenario-Based"]
         },
         "submittedAt": {
           "type": "string",
@@ -61,6 +70,7 @@
       "required": [
         "studentName",
         "rollNo",
+        "email",
         "score",
         "correctCount",
         "totalQuestions",

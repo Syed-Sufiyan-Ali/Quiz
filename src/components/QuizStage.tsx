@@ -219,7 +219,10 @@ export const QuizStage: React.FC<QuizStageProps> = ({
       {/* Balanced 2-Zone Active Play Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left / Primary Question Stage */}
-        <section className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 space-y-6">
+        <section
+          key={question.id}
+          className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 space-y-6 animate-pop-in"
+        >
           {/* Unboxed Question Metadata & Action Tools */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-500">
@@ -293,7 +296,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
               const isOptionCorrect = idx === question.correctIndex;
 
               let buttonStyle =
-                'bg-white border-slate-200 text-slate-800 hover:border-blue-400 hover:bg-blue-50/40';
+                'bg-white border-slate-200 text-slate-800 hover:border-blue-400 hover:bg-blue-50/40 hover:-translate-y-0.5';
               let letterStyle = 'bg-slate-100 text-slate-700 border-slate-200';
               let statusLabel: string | null = null;
 
@@ -303,11 +306,14 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                 letterStyle = 'bg-slate-100 text-slate-400 border-slate-200';
               } else if (isResolved) {
                 if (isOptionCorrect) {
-                  buttonStyle = 'bg-emerald-50 border-emerald-400 text-emerald-950';
+                  buttonStyle = `bg-emerald-50 border-emerald-400 text-emerald-950 ${
+                    isSelected ? 'animate-correct-pulse' : ''
+                  }`;
                   letterStyle = 'bg-emerald-600 text-white border-emerald-600';
                   statusLabel = isSelected ? 'Your Choice · Correct' : 'Correct Answer';
                 } else if (isSelected && !isOptionCorrect) {
-                  buttonStyle = 'bg-red-50 border-red-300 text-red-950';
+                  buttonStyle =
+                    'bg-red-50 border-red-300 text-red-950 animate-wrong-shake';
                   letterStyle = 'bg-red-600 text-white border-red-600';
                   statusLabel = 'Your Choice · Incorrect';
                 } else {

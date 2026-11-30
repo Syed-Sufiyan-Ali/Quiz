@@ -101,17 +101,20 @@ async function testConnection() {
 }
 testConnection();
 
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export interface QuizSubmissionInput {
   studentName: string;
   rollNo: string;
+  email: string;
   score: number;
   correctCount: number;
   totalQuestions: number;
   accuracy: number;
   bestStreak: number;
   elapsedSeconds: number;
-  lectureFilter: 'ALL' | 'Class 18: Java GUI' | 'Class 19: JDBC & SQL';
-  categoryFilter: 'ALL' | 'Conceptual' | 'Theory' | 'Scenario-Based';
+  lectureFilter: string;
+  categoryFilter: 'ALL' | 'Conceptual' | 'Critical Thinking' | 'Theory' | 'Scenario-Based';
 }
 
 export interface QuizSubmissionRecord extends QuizSubmissionInput {
@@ -127,17 +130,22 @@ export async function submitQuizScore(
     .trim()
     .replace(/[^a-zA-Z0-9_\-/. ]/g, '')
     .slice(0, 32);
+  const cleanEmail = input.email.trim().toLowerCase().slice(0, 120);
 
   if (cleanName.length < 2 || cleanRoll.length < 2) {
     throw new Error('Student Name and Roll No must each be at least 2 characters.');
   }
+  if (cleanEmail.length < 5 || !EMAIL_PATTERN.test(cleanEmail)) {
+    throw new Error('Please provide a valid email address.');
+  }
 
-  const totalQuestions = Math.max(1, Math.min(28, Math.round(input.totalQuestions)));
+  const totalQuestions = Math.max(1, Math.min(50, Math.round(input.totalQuestions)));
   const correctCount = Math.max(0, Math.min(totalQuestions, Math.round(input.correctCount)));
-  const score = Math.max(0, Math.min(10000, Math.round(input.score)));
+  const score = Math.max(0, Math.min(25000, Math.round(input.score)));
   const accuracy = Math.max(0, Math.min(100, Math.round(input.accuracy)));
-  const bestStreak = Math.max(0, Math.min(28, Math.round(input.bestStreak)));
+  const bestStreak = Math.max(0, Math.min(50, Math.round(input.bestStreak)));
   const elapsedSeconds = Math.max(0, Math.min(86400, Math.round(input.elapsedSeconds)));
+  const cleanLecture = (input.lectureFilter || 'ALL').trim().slice(0, 80) || 'ALL';
 
   const submissionId = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const path = `submissions/${submissionId}`;
@@ -146,13 +154,14 @@ export async function submitQuizScore(
     await setDoc(doc(db, 'submissions', submissionId), {
       studentName: cleanName,
       rollNo: cleanRoll,
+      email: cleanEmail,
       score,
       correctCount,
       totalQuestions,
       accuracy,
       bestStreak,
       elapsedSeconds,
-      lectureFilter: input.lectureFilter,
+      lectureFilter: cleanLecture,
       categoryFilter: input.categoryFilter,
       submittedAt: serverTimestamp(),
     });
@@ -179,6 +188,7 @@ export function subscribeSubmissions(
           id: docSnap.id,
           studentName: String(data.studentName ?? ''),
           rollNo: String(data.rollNo ?? ''),
+          email: String(data.email ?? ''),
           score: Number(data.score ?? 0),
           correctCount: Number(data.correctCount ?? 0),
           totalQuestions: Number(data.totalQuestions ?? 0),

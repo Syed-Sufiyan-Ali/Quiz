@@ -10,9 +10,12 @@ import {
   Layers,
   User,
   Hash,
+  Mail,
   AlertCircle,
+  UploadCloud,
 } from 'lucide-react';
 import { LectureSource, QuestionCategory } from '../data/quizQuestions';
+import { EMAIL_PATTERN } from '../firebase';
 
 export type LectureFilter = 'ALL' | LectureSource;
 export type CategoryFilter = 'ALL' | QuestionCategory;
@@ -28,6 +31,7 @@ export interface QuizConfig {
 export interface StudentIdentity {
   studentName: string;
   rollNo: string;
+  email: string;
 }
 
 interface LobbyViewProps {
@@ -37,6 +41,7 @@ interface LobbyViewProps {
   onChangeConfig: (next: QuizConfig) => void;
   onChangeStudent: (next: StudentIdentity) => void;
   onStartQuiz: () => void;
+  onOpenCustomQuiz: () => void;
   onOpenStudy: () => void;
   onOpenBank: () => void;
 }
@@ -48,12 +53,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onChangeConfig,
   onChangeStudent,
   onStartQuiz,
+  onOpenCustomQuiz,
   onOpenStudy,
   onOpenBank,
 }) => {
   const [validationError, setValidationError] = useState<string | null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const rollInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   const lectureOptions: { label: string; value: LectureFilter }[] = [
     { label: 'Both Lectures (28)', value: 'ALL' },
@@ -72,6 +79,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     e.preventDefault();
     const cleanName = student.studentName.trim();
     const cleanRoll = student.rollNo.trim();
+    const cleanEmail = student.email.trim().toLowerCase();
 
     if (cleanName.length < 2) {
       setValidationError('Please enter your full name / username (at least 2 characters).');
@@ -90,6 +98,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       rollInputRef.current?.focus();
       return;
     }
+    if (cleanEmail.length < 5 || !EMAIL_PATTERN.test(cleanEmail)) {
+      setValidationError(
+        'Please enter a valid email address so we can issue your Quizera certificate.'
+      );
+      emailInputRef.current?.focus();
+      return;
+    }
 
     setValidationError(null);
     onStartQuiz();
@@ -100,16 +115,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       {/* Centered Hero + Student Entry & Animated Start Quiz CTA */}
       <section className="max-w-3xl mx-auto text-center space-y-6">
         <p className="text-sm font-medium text-slate-500">
-          OOP Class 18 &amp; Class 19 · Moderate Difficulty · {matchingCount} Curated MCQs
+          Quizera · OOP Class 18 &amp; Class 19 · {matchingCount} Curated MCQs
         </p>
 
         <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 text-balance leading-[1.12]">
-          Master Java GUI Programming and JDBC Connectivity
+          Master Java GUI, JDBC &amp; Custom Study Quizzes
         </h1>
 
         <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
-          Enter your name and roll number below to start the quiz. Your score will be
-          recorded automatically for instructor review.
+          Enter your name, roll number, and email below to start. Your score is recorded
+          and a Quizera achievement certificate is prepared for your email.
         </p>
 
         {/* Centered Student Registration + Highlighted Start Quiz Card */}
@@ -118,13 +133,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           noValidate
           className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 text-left space-y-6 mt-4"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label
                 htmlFor="student-name"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Username / Student Name <span className="text-red-600">*</span>
+                Username / Name <span className="text-red-600">*</span>
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -167,6 +182,32 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   }}
                   placeholder="e.g. BSCS-2024-045"
                   className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="student-email"
+                className="block text-xs font-semibold text-slate-700 mb-1.5"
+              >
+                Email (For Certificate) <span className="text-red-600">*</span>
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  ref={emailInputRef}
+                  id="student-email"
+                  type="email"
+                  required
+                  maxLength={120}
+                  value={student.email}
+                  onChange={(e) => {
+                    setValidationError(null);
+                    onChangeStudent({ ...student, email: e.target.value });
+                  }}
+                  placeholder="e.g. ali@university.edu"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -231,6 +272,20 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <p className="text-xs text-slate-500 font-mono tabular-nums">
               +100 Base · +25 Streak Bonus · Keyboard: A–D / 1–4 &amp; Enter
             </p>
+
+            <div className="pt-3 border-t border-slate-100 w-full flex flex-col sm:flex-row items-center justify-center gap-3">
+              <span className="text-xs text-slate-500">
+                Or upload PDF, PNG, or JPG notes (up to 50 MCQs):
+              </span>
+              <button
+                type="button"
+                onClick={onOpenCustomQuiz}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <UploadCloud className="w-4 h-4" />
+                <span>Make Your Own Quiz</span>
+              </button>
+            </div>
           </div>
         </form>
       </section>
@@ -401,13 +456,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-blue-600">Score Tracking</p>
+          <p className="text-xs font-semibold text-blue-600">Certificates &amp; Score Sync</p>
           <h3 className="font-display text-lg font-bold text-slate-900">
-            Instructor Scoreboard Sync
+            Scoreboard &amp; Email Certificates
           </h3>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Completed quiz attempts record your Username, Roll No, Score, and Accuracy
-            directly to the cloud scoreboard so your instructor can review performance.
+            Completed quizzes record your Username, Roll No, Email, and Score, and generate
+            a verified Quizera certificate ready for download or email sharing.
           </p>
         </div>
       </section>

@@ -9,10 +9,14 @@ import {
 } from 'lucide-react';
 import { QuizQuestion, LectureSource, QuestionCategory } from '../data/quizQuestions';
 import { QuestionAttempt } from './QuizStage';
+import { CertificateCard } from './CertificateCard';
 
 interface ResultsViewProps {
   studentName: string;
   rollNo: string;
+  email: string;
+  subjectTitle: string;
+  certificateId: string;
   saveStatus: 'idle' | 'saving' | 'saved' | 'error';
   saveError: string | null;
   onRetrySave: () => void;
@@ -32,6 +36,9 @@ type ReviewFilter = 'ALL' | 'MISSED' | 'FLAGGED';
 export const ResultsView: React.FC<ResultsViewProps> = ({
   studentName,
   rollNo,
+  email,
+  subjectTitle,
+  certificateId,
   saveStatus,
   saveError,
   onRetrySave,
@@ -63,20 +70,20 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
     return `${mins}m ${String(rem).padStart(2, '0')}s`;
   };
 
-  const lectureStats: { label: LectureSource; total: number; correct: number }[] = (
-    ['Class 18: Java GUI', 'Class 19: JDBC & SQL'] as LectureSource[]
-  )
-    .map((lec) => {
-      const subset = questions.filter((q) => q.lecture === lec);
-      const right = subset.filter(
-        (q) => attempts[q.id]?.selectedIndex === q.correctIndex
-      ).length;
-      return { label: lec, total: subset.length, correct: right };
-    })
-    .filter((item) => item.total > 0);
+  const uniqueLectures = Array.from(new Set(questions.map((q) => q.lecture)));
+  const lectureStats: { label: LectureSource; total: number; correct: number }[] =
+    uniqueLectures
+      .map((lec) => {
+        const subset = questions.filter((q) => q.lecture === lec);
+        const right = subset.filter(
+          (q) => attempts[q.id]?.selectedIndex === q.correctIndex
+        ).length;
+        return { label: lec, total: subset.length, correct: right };
+      })
+      .filter((item) => item.total > 0);
 
   const categoryStats: { label: QuestionCategory; total: number; correct: number }[] = (
-    ['Conceptual', 'Theory', 'Scenario-Based'] as QuestionCategory[]
+    ['Conceptual', 'Critical Thinking', 'Theory', 'Scenario-Based'] as QuestionCategory[]
   )
     .map((cat) => {
       const subset = questions.filter((q) => q.category === cat);
@@ -112,7 +119,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           <p className="text-sm font-medium text-slate-500">
             Student: <span className="font-semibold text-slate-800">{studentName}</span> · Roll No:{' '}
             <span className="font-mono font-semibold text-slate-800">{rollNo}</span> ·{' '}
-            {questions.length} Questions Evaluated
+            <span className="text-slate-700">{email}</span> · {questions.length} Questions Evaluated
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
             {accuracy}% Accuracy ({correctCount}/{questions.length} Correct)
@@ -126,7 +133,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             {saveStatus === 'saved' && (
               <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
                 <CheckCircle2 className="w-4 h-4" />
-                Score saved to Admin records for {studentName} ({rollNo})
+                Score saved to Quizera Admin records for {studentName} ({rollNo})
               </span>
             )}
             {saveStatus === 'error' && (
@@ -165,6 +172,20 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Quizera Certificate of Achievement */}
+      <CertificateCard
+        studentName={studentName}
+        rollNo={rollNo}
+        email={email}
+        subjectTitle={subjectTitle}
+        accuracy={accuracy}
+        score={score}
+        correctCount={correctCount}
+        totalQuestions={questions.length}
+        certificateId={certificateId}
+        autoSendOnMount={true}
+      />
 
       {/* Diagnostic Breakdown by Lecture & Question Type */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6">

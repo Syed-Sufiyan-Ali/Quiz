@@ -1,5 +1,10 @@
-export type LectureSource = 'Class 18: Java GUI' | 'Class 19: JDBC & SQL';
-export type QuestionCategory = 'Conceptual' | 'Theory' | 'Scenario-Based';
+export type BuiltInLectureSource = 'Class 18: Java GUI' | 'Class 19: JDBC & SQL';
+export type LectureSource = BuiltInLectureSource | (string & {});
+export type QuestionCategory =
+  | 'Conceptual'
+  | 'Critical Thinking'
+  | 'Theory'
+  | 'Scenario-Based';
 
 export interface QuizQuestion {
   id: number;

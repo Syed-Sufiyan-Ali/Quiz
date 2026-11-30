@@ -12,6 +12,7 @@ import {
   MailCheck,
   RefreshCw,
   UserPlus,
+  Mail,
 } from 'lucide-react';
 import {
   ADMIN_EMAIL,
@@ -52,6 +53,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [lectureFilter, setLectureFilter] = useState<string>('ALL');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [certSendingId, setCertSendingId] = useState<string | null>(null);
+  const [certNotice, setCertNotice] = useState<string | null>(null);
 
   const isMatchingAdminEmail =
     Boolean(currentUser) && currentUser?.email?.toLowerCase() === ADMIN_EMAIL;
@@ -240,7 +243,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       const matchSearch =
         q === '' ||
         row.studentName.toLowerCase().includes(q) ||
-        row.rollNo.toLowerCase().includes(q);
+        row.rollNo.toLowerCase().includes(q) ||
+        row.email.toLowerCase().includes(q);
       return matchLecture && matchSearch;
     });
   }, [submissions, searchTerm, lectureFilter]);
@@ -264,6 +268,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     const headers = [
       'Student Name',
       'Roll No',
+      'Email',
       'Score',
       'Correct',
       'Total Questions',
@@ -284,6 +289,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     const rows = filteredSubmissions.map((r) => [
       r.studentName,
       r.rollNo,
+      r.email,
       r.score,
       r.correctCount,
       r.totalQuestions,
@@ -302,9 +308,49 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `java-oop-quiz-scores-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `quizera-scores-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleSendRowCertificate = async (row: QuizSubmissionRecord) => {
+    if (!row.email) {
+      setCertNotice(`No email recorded for ${row.studentName}.`);
+      return;
+    }
+    setCertSendingId(row.id);
+    setCertNotice(null);
+    try {
+      const res = await fetch('/api/certificate/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentName: row.studentName,
+          rollNo: row.rollNo,
+          email: row.email,
+          subjectTitle:
+            row.lectureFilter === 'ALL'
+              ? 'OOP Class 18 (Java GUI) & Class 19 (JDBC)'
+              : row.lectureFilter,
+          accuracy: row.accuracy,
+          score: row.score,
+          correctCount: row.correctCount,
+          totalQuestions: row.totalQuestions,
+          certificateId: `QZ-${row.id.slice(-8).toUpperCase()}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'Failed to send certificate email.');
+      }
+      setCertNotice(data.message || `Processed certificate for ${row.email}.`);
+    } catch (err) {
+      setCertNotice(
+        err instanceof Error ? err.message : 'Unable to send certificate email.'
+      );
+    } finally {
+      setCertSendingId(null);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -526,7 +572,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
           <p className="text-sm font-medium text-slate-500">
-            Instructor Dashboard · Signed in as {currentUser?.email}
+            Quizera Instructor Dashboard · Signed in as {currentUser?.email}
           </p>
           <h1 className="font-display text-3xl font-bold text-slate-900 mt-1">
             Student Score Records
@@ -604,6 +650,19 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </div>
       )}
 
+      {certNotice && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-950 flex items-center justify-between gap-3">
+          <span>{certNotice}</span>
+          <button
+            type="button"
+            onClick={() => setCertNotice(null)}
+            className="text-xs font-semibold underline cursor-pointer shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Search & Filter Toolbar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
@@ -612,7 +671,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Filter by student name or roll no..."
+            placeholder="Filter by student name, roll no, or email..."
             className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
           />
         </div>
@@ -643,6 +702,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="px-5 py-3.5">Student Name</th>
                 <th className="px-5 py-3.5">Roll No</th>
+                <th className="px-5 py-3.5">Email</th>
                 <th className="px-5 py-3.5">Score</th>
                 <th className="px-5 py-3.5">Correct</th>
                 <th className="px-5 py-3.5">Accuracy</th>
@@ -654,13 +714,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <tbody className="divide-y divide-slate-100">
               {loadingRows ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-slate-500">
+                  <td colSpan={9} className="px-5 py-10 text-center text-slate-500">
                     Loading student score records...
                   </td>
                 </tr>
               ) : filteredSubmissions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-slate-500">
+                  <td colSpan={9} className="px-5 py-10 text-center text-slate-500">
                     No student quiz submissions recorded yet.
                   </td>
                 </tr>
@@ -672,6 +732,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     </td>
                     <td className="px-5 py-3.5 font-mono text-xs font-medium text-slate-700">
                       {row.rollNo}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs text-slate-600">
+                      {row.email || '—'}
                     </td>
                     <td className="px-5 py-3.5 font-mono font-bold text-blue-700 tabular-nums">
                       {row.score}
@@ -696,33 +759,49 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                         : 'Just now'}
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      {confirmDeleteId === row.id ? (
-                        <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-2">
+                        {row.email && (
                           <button
                             type="button"
-                            onClick={() => handleDelete(row.id)}
-                            className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+                            disabled={certSendingId === row.id}
+                            onClick={() => void handleSendRowCertificate(row)}
+                            title={`Email certificate to ${row.email}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           >
-                            Confirm
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>
+                              {certSendingId === row.id ? 'Sending...' : 'Cert'}
+                            </span>
                           </button>
+                        )}
+                        {confirmDeleteId === row.id ? (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(row.id)}
+                              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                            onClick={() => setConfirmDeleteId(row.id)}
+                            aria-label={`Delete submission for ${row.studentName}`}
+                            className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg cursor-pointer"
                           >
-                            Cancel
+                            <Trash2 className="w-4 h-4" />
                           </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(row.id)}
-                          aria-label={`Delete submission for ${row.studentName}`}
-                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))

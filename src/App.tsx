@@ -8,8 +8,13 @@ import { ResultsView } from './components/ResultsView';
 import { QuestionBankView } from './components/QuestionBankView';
 import { StudyReferenceView } from './components/StudyReferenceView';
 import { AdminPanelView } from './components/AdminPanelView';
+import {
+  CustomQuizBuilder,
+  CustomTone,
+  CustomDifficulty,
+} from './components/CustomQuizBuilder';
 import { quizAudio } from './utils/sound';
-import { auth, ADMIN_EMAIL, submitQuizScore } from './firebase';
+import { auth, ADMIN_EMAIL, EMAIL_PATTERN, submitQuizScore } from './firebase';
 
 const QUESTION_TIME_LIMIT = 35;
 
@@ -22,11 +27,17 @@ function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
+interface ActiveSessionMeta {
+  lectureLabel: string;
+  categoryLabel: 'ALL' | 'Conceptual' | 'Critical Thinking' | 'Theory' | 'Scenario-Based';
+}
+
 export default function App() {
   const [view, setView] = useState<AppView>('LOBBY');
   const [student, setStudent] = useState<StudentIdentity>({
     studentName: '',
     rollNo: '',
+    email: '',
   });
   const [config, setConfig] = useState<QuizConfig>({
     lectureFilter: 'ALL',
@@ -37,6 +48,13 @@ export default function App() {
   });
 
   const [activeDeck, setActiveDeck] = useState<QuizQuestion[]>(QUIZ_QUESTIONS);
+  const [activeMeta, setActiveMeta] = useState<ActiveSessionMeta>({
+    lectureLabel: 'ALL',
+    categoryLabel: 'ALL',
+  });
+  const [certificateId, setCertificateId] = useState<string>(
+    `QZ-${Date.now().toString(36).toUpperCase()}`
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [attempts, setAttempts] = useState<Record<number, QuestionAttempt>>({});
   const [flaggedIds, setFlaggedIds] = useState<Set<number>>(new Set());
@@ -84,8 +102,12 @@ export default function App() {
   }, [config.lectureFilter, config.categoryFilter]);
 
   const startSession = useCallback(
-    (customDeck?: QuizQuestion[]) => {
-      if (student.studentName.trim().length < 2 || student.rollNo.trim().length < 2) {
+    (customDeck?: QuizQuestion[], customMeta?: ActiveSessionMeta) => {
+      if (
+        student.studentName.trim().length < 2 ||
+        student.rollNo.trim().length < 2 ||
+        !EMAIL_PATTERN.test(student.email.trim())
+      ) {
         setView('LOBBY');
         return;
       }
@@ -100,7 +122,19 @@ export default function App() {
       hasSubmittedRef.current = false;
       setSaveStatus('idle');
       setSaveError(null);
+      setCertificateId(
+        `QZ-${Date.now().toString(36).toUpperCase()}-${Math.random()
+          .toString(36)
+          .slice(2, 6)
+          .toUpperCase()}`
+      );
       setActiveDeck(preparedDeck);
+      setActiveMeta(
+        customMeta ?? {
+          lectureLabel: config.lectureFilter,
+          categoryLabel: config.categoryFilter,
+        }
+      );
       setCurrentIndex(0);
       setAttempts({});
       setFlaggedIds(new Set());
@@ -112,7 +146,22 @@ export default function App() {
       setElapsedSeconds(0);
       setView('PLAYING');
     },
-    [filteredQuestions, config.shuffleQuestions, student]
+    [filteredQuestions, config.shuffleQuestions, config.lectureFilter, config.categoryFilter, student]
+  );
+
+  const handleLaunchCustomQuiz = useCallback(
+    (payload: {
+      subjectTitle: string;
+      tone: CustomTone;
+      difficulty: CustomDifficulty;
+      questions: QuizQuestion[];
+    }) => {
+      startSession(payload.questions, {
+        lectureLabel: `${payload.subjectTitle} (${payload.difficulty})`.slice(0, 80),
+        categoryLabel: payload.tone,
+      });
+    },
+    [startSession]
   );
 
   const persistScore = useCallback(async () => {
@@ -133,14 +182,15 @@ export default function App() {
       await submitQuizScore({
         studentName: student.studentName,
         rollNo: student.rollNo,
+        email: student.email,
         score,
         correctCount,
         totalQuestions: activeDeck.length,
         accuracy,
         bestStreak,
         elapsedSeconds,
-        lectureFilter: config.lectureFilter,
-        categoryFilter: config.categoryFilter,
+        lectureFilter: activeMeta.lectureLabel,
+        categoryFilter: activeMeta.categoryLabel,
       });
       setSaveStatus('saved');
     } catch (err) {
@@ -157,8 +207,7 @@ export default function App() {
     score,
     bestStreak,
     elapsedSeconds,
-    config.lectureFilter,
-    config.categoryFilter,
+    activeMeta,
   ]);
 
   const finishSession = useCallback(() => {
@@ -339,8 +388,18 @@ export default function App() {
             onChangeConfig={setConfig}
             onChangeStudent={setStudent}
             onStartQuiz={() => startSession()}
+            onOpenCustomQuiz={() => setView('CREATE')}
             onOpenStudy={() => setView('STUDY')}
             onOpenBank={() => setView('BANK')}
+          />
+        )}
+
+        {view === 'CREATE' && (
+          <CustomQuizBuilder
+            student={student}
+            onChangeStudent={setStudent}
+            onLaunchCustomQuiz={handleLaunchCustomQuiz}
+            onBackToLobby={() => setView('LOBBY')}
           />
         )}
 
@@ -376,6 +435,9 @@ export default function App() {
           <ResultsView
             studentName={student.studentName}
             rollNo={student.rollNo}
+            email={student.email}
+            subjectTitle={activeMeta.lectureLabel}
+            certificateId={certificateId}
             saveStatus={saveStatus}
             saveError={saveError}
             onRetrySave={() => void persistScore()}
@@ -385,8 +447,8 @@ export default function App() {
             score={score}
             bestStreak={bestStreak}
             elapsedSeconds={elapsedSeconds}
-            onPlayAgain={() => startSession()}
-            onRetryMissed={(missed) => startSession(missed)}
+            onPlayAgain={() => startSession(activeDeck, activeMeta)}
+            onRetryMissed={(missed) => startSession(missed, activeMeta)}
             onOpenStudy={() => setView('STUDY')}
           />
         )}
@@ -421,9 +483,16 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span>
-            Java OOP Quiz Studio · Based on OOP Class 18 (GUI Programming) &amp; Class 19 (JDBC)
+            Quizera · Based on OOP Class 18 (GUI) &amp; Class 19 (JDBC) plus Custom Subject Quizzes
           </span>
           <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setView('CREATE')}
+              className="hover:text-slate-900 cursor-pointer"
+            >
+              Make Your Own Quiz
+            </button>
             <button
               type="button"
               onClick={() => setView('STUDY')}
