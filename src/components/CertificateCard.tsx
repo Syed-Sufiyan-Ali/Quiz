@@ -87,7 +87,20 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
           certificateId,
         }),
       });
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: {
+        error?: string;
+        delivered?: boolean;
+        message?: string;
+      } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          rawText.slice(0, 180) ||
+            `Server returned an unexpected response (${response.status}).`
+        );
+      }
       if (!response.ok) {
         throw new Error(data?.error || 'Could not send certificate email.');
       }
