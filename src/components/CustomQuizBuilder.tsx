@@ -233,7 +233,30 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
         body: formData,
       });
 
-      const data = await response.json();
+      if (response.status === 413) {
+        throw new Error(
+          'Uploaded files exceed the 4.5 MB Vercel request limit. Please upload smaller or fewer PDF/image files.'
+        );
+      }
+
+      const rawText = await response.text();
+      let data: {
+        error?: string;
+        subjectTitle?: string;
+        tone?: CustomTone;
+        difficulty?: CustomDifficulty;
+        questions?: QuizQuestion[];
+      } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          response.ok
+            ? 'Received an unexpected response while generating your quiz.'
+            : `Quiz generation failed (${response.status}). Please try again with smaller files.`
+        );
+      }
+
       if (!response.ok) {
         throw new Error(data?.error || 'Failed to generate custom quiz.');
       }
