@@ -2,7 +2,7 @@
   "entities": {
     "Submission": {
       "title": "Quiz Submission",
-      "description": "A student's completed quiz score record (built-in OOP lectures or custom uploaded subject).",
+      "description": "A student's completed quiz score record across premade, custom, or saved quizzes.",
       "type": "object",
       "properties": {
         "studentName": {
@@ -52,7 +52,7 @@
         },
         "lectureFilter": {
           "type": "string",
-          "description": "Lecture scope or custom uploaded subject title.",
+          "description": "Premade quiz pack title, custom subject, or saved quiz title.",
           "minLength": 2,
           "maxLength": 80
         },
@@ -81,6 +81,64 @@
         "categoryFilter",
         "submittedAt"
       ]
+    },
+    "SavedQuiz": {
+      "title": "Saved Custom Quiz",
+      "description": "A user-generated custom quiz saved from Make Your Own Quiz for replay and ID sharing (contains no PII).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display title of the saved quiz.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject or topic label.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "tone": {
+          "type": "string",
+          "description": "Question generation tone.",
+          "enum": ["Conceptual", "Critical Thinking", "Theory"]
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Difficulty level of the generated questions.",
+          "enum": ["Easy", "Medium", "Hard"]
+        },
+        "questionCount": {
+          "type": "integer",
+          "description": "Number of questions in the saved quiz (1 to 50)."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Array of generated MCQ objects (1 to 50 items)."
+        },
+        "creatorName": {
+          "type": "string",
+          "description": "Non-PII creator display label.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the quiz was saved."
+        }
+      },
+      "required": [
+        "title",
+        "subject",
+        "tone",
+        "difficulty",
+        "questionCount",
+        "questions",
+        "creatorName",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -89,6 +147,12 @@
         "$ref": "#/entities/Submission"
       },
       "description": "Stores immutable student quiz score submissions readable and manageable only by the verified admin."
+    },
+    "/saved_quizzes/{quizId}": {
+      "schema": {
+        "$ref": "#/entities/SavedQuiz"
+      },
+      "description": "Stores immutable saved custom quizzes (non-PII) fetchable by exact ID and manageable by the verified admin."
     }
   }
 }

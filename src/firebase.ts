@@ -16,6 +16,7 @@ import {
 import {
   getFirestore,
   doc,
+  getDoc,
   getDocFromServer,
   setDoc,
   deleteDoc,
@@ -27,6 +28,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import type { QuizQuestion } from './data/quizQuestions';
 
 export const ADMIN_EMAIL = 'syedsufiyanali2007890@gmail.com';
 
@@ -265,4 +267,194 @@ export async function reloadAdminUser(user: User) {
 
 export async function signOutAdmin() {
   return signOut(auth);
+}
+
+export type SavedQuizTone = 'Conceptual' | 'Critical Thinking' | 'Theory';
+export type SavedQuizDifficulty = 'Easy' | 'Medium' | 'Hard';
+
+export interface SavedQuizInput {
+  title: string;
+  subject: string;
+  tone: SavedQuizTone;
+  difficulty: SavedQuizDifficulty;
+  questions: QuizQuestion[];
+  creatorName: string;
+}
+
+export interface SavedQuizRecord extends SavedQuizInput {
+  id: string;
+  questionCount: number;
+  createdAtIso: string;
+  syncedToCloud: boolean;
+}
+
+const SAVED_QUIZZES_STORAGE_KEY = 'quizera_saved_quizzes_v1';
+
+export function loadLocalSavedQuizzes(): SavedQuizRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_QUIZZES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedQuizRecord =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.title === 'string' &&
+        Array.isArray(item.questions) &&
+        item.questions.length > 0
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function writeLocalSavedQuizzes(items: SavedQuizRecord[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      SAVED_QUIZZES_STORAGE_KEY,
+      JSON.stringify(items.slice(0, 40))
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function upsertLocalSavedQuiz(record: SavedQuizRecord): SavedQuizRecord[] {
+  const existing = loadLocalSavedQuizzes().filter((q) => q.id !== record.id);
+  const next = [record, ...existing].slice(0, 40);
+  writeLocalSavedQuizzes(next);
+  return next;
+}
+
+export function removeLocalSavedQuiz(id: string): SavedQuizRecord[] {
+  const next = loadLocalSavedQuizzes().filter((q) => q.id !== id);
+  writeLocalSavedQuizzes(next);
+  return next;
+}
+
+export async function saveCustomQuiz(
+  input: SavedQuizInput
+): Promise<SavedQuizRecord> {
+  const cleanTitle = (input.title || input.subject || 'Custom Quiz')
+    .trim()
+    .slice(0, 80);
+  const cleanSubject = (input.subject || cleanTitle || 'General Study')
+    .trim()
+    .slice(0, 60);
+  const cleanCreator = (input.creatorName || 'Quizera Student')
+    .trim()
+    .slice(0, 60);
+
+  const safeTitle = cleanTitle.length >= 2 ? cleanTitle : 'Custom Quiz';
+  const safeSubject = cleanSubject.length >= 2 ? cleanSubject : 'General Study';
+  const safeCreator = cleanCreator.length >= 2 ? cleanCreator : 'Quizera Student';
+
+  const boundedQuestions = input.questions.slice(0, 50).map((q, idx) => ({
+    id: Number(q.id) || idx + 1,
+    lecture: String(q.lecture || safeSubject).slice(0, 80),
+    category: q.category || input.tone,
+    slideRef: String(q.slideRef || `Question ${idx + 1}`).slice(0, 80),
+    question: String(q.question || '').slice(0, 600),
+    options: [
+      String(q.options?.[0] ?? ''),
+      String(q.options?.[1] ?? ''),
+      String(q.options?.[2] ?? ''),
+      String(q.options?.[3] ?? ''),
+    ] as [string, string, string, string],
+    correctIndex: ([0, 1, 2, 3].includes(Number(q.correctIndex))
+      ? Number(q.correctIndex)
+      : 0) as 0 | 1 | 2 | 3,
+    hint: String(q.hint || '').slice(0, 300),
+    explanation: String(q.explanation || '').slice(0, 500),
+    ...(q.codeSnippet
+      ? {
+          codeSnippet: {
+            language: q.codeSnippet.language === 'sql' ? ('sql' as const) : ('java' as const),
+            code: String(q.codeSnippet.code || '').slice(0, 1200),
+          },
+        }
+      : {}),
+  }));
+
+  if (boundedQuestions.length === 0) {
+    throw new Error('Cannot save a quiz with zero questions.');
+  }
+
+  const quizId = `qz_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const path = `saved_quizzes/${quizId}`;
+
+  const payload = {
+    title: safeTitle,
+    subject: safeSubject,
+    tone: input.tone,
+    difficulty: input.difficulty,
+    questionCount: boundedQuestions.length,
+    questions: boundedQuestions,
+    creatorName: safeCreator,
+    createdAt: serverTimestamp(),
+  };
+
+  let syncedToCloud = false;
+  try {
+    await setDoc(doc(db, 'saved_quizzes', quizId), payload);
+    syncedToCloud = true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+
+  const record: SavedQuizRecord = {
+    id: quizId,
+    title: safeTitle,
+    subject: safeSubject,
+    tone: input.tone,
+    difficulty: input.difficulty,
+    questionCount: boundedQuestions.length,
+    questions: boundedQuestions,
+    creatorName: safeCreator,
+    createdAtIso: new Date().toISOString(),
+    syncedToCloud,
+  };
+
+  upsertLocalSavedQuiz(record);
+  return record;
+}
+
+export async function fetchSavedQuizById(quizId: string): Promise<SavedQuizRecord | null> {
+  const cleanId = quizId.trim();
+  if (!/^[a-zA-Z0-9_-]{4,128}$/.test(cleanId)) {
+    throw new Error('Enter a valid Saved Quiz ID (letters, numbers, underscores, or hyphens).');
+  }
+
+  const localMatch = loadLocalSavedQuizzes().find((q) => q.id === cleanId);
+  if (localMatch) return localMatch;
+
+  const path = `saved_quizzes/${cleanId}`;
+  try {
+    const snap = await getDoc(doc(db, 'saved_quizzes', cleanId));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const ts = data.createdAt as Timestamp | undefined;
+    const record: SavedQuizRecord = {
+      id: snap.id,
+      title: String(data.title ?? 'Saved Quiz'),
+      subject: String(data.subject ?? 'General Study'),
+      tone: (data.tone as SavedQuizTone) ?? 'Conceptual',
+      difficulty: (data.difficulty as SavedQuizDifficulty) ?? 'Medium',
+      questionCount: Number(data.questionCount ?? (Array.isArray(data.questions) ? data.questions.length : 0)),
+      questions: Array.isArray(data.questions) ? (data.questions as QuizQuestion[]) : [],
+      creatorName: String(data.creatorName ?? 'Quizera Student'),
+      createdAtIso:
+        ts && typeof ts.toDate === 'function'
+          ? ts.toDate().toISOString()
+          : new Date().toISOString(),
+      syncedToCloud: true,
+    };
+    upsertLocalSavedQuiz(record);
+    return record;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 }

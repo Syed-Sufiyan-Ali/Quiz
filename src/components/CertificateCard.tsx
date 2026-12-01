@@ -58,7 +58,7 @@ export const CertificateCard: React.FC<CertificateCardProps> = ({
 
   const cleanSubject =
     subjectTitle === 'ALL'
-      ? 'OOP Class 18 (Java GUI) & Class 19 (JDBC)'
+      ? 'Quizera General Assessment'
       : subjectTitle;
 
   const sendCertificateEmail = async (targetEmail: string) => {

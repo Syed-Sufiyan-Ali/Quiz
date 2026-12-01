@@ -93,6 +93,55 @@ service cloud.firestore {
       data.submittedAt is timestamp;
     }
 
+    function isValidSavedQuiz(data) {
+      return data.keys().hasAll([
+        'title',
+        'subject',
+        'tone',
+        'difficulty',
+        'questionCount',
+        'questions',
+        'creatorName',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title',
+        'subject',
+        'tone',
+        'difficulty',
+        'questionCount',
+        'questions',
+        'creatorName',
+        'createdAt'
+      ]) &&
+      data.title is string &&
+      data.title.size() >= 2 &&
+      data.title.size() <= 80 &&
+      data.subject is string &&
+      data.subject.size() >= 2 &&
+      data.subject.size() <= 60 &&
+      data.tone is string &&
+      data.tone.size() >= 6 &&
+      data.tone.size() <= 24 &&
+      data.tone in ['Conceptual', 'Critical Thinking', 'Theory'] &&
+      data.difficulty is string &&
+      data.difficulty.size() >= 4 &&
+      data.difficulty.size() <= 10 &&
+      data.difficulty in ['Easy', 'Medium', 'Hard'] &&
+      data.questionCount is int &&
+      data.questionCount >= 1 &&
+      data.questionCount <= 50 &&
+      data.questions is list &&
+      data.questions.size() >= 1 &&
+      data.questions.size() <= 50 &&
+      data.questions.size() == data.questionCount &&
+      data.questions[0] is map &&
+      data.creatorName is string &&
+      data.creatorName.size() >= 2 &&
+      data.creatorName.size() <= 60 &&
+      data.createdAt is timestamp;
+    }
+
     match /submissions/{submissionId} {
       allow get: if isAdmin() && isValidId(submissionId);
       allow list: if isAdmin();
@@ -101,6 +150,16 @@ service cloud.firestore {
         incoming().submittedAt == request.time;
       allow update: if false;
       allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    match /saved_quizzes/{quizId} {
+      allow get: if isValidId(quizId);
+      allow list: if isAdmin();
+      allow create: if isValidId(quizId) &&
+        isValidSavedQuiz(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(quizId);
     }
   }
 }

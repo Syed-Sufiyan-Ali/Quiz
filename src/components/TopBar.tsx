@@ -1,7 +1,15 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 
-export type AppView = 'LOBBY' | 'CREATE' | 'PLAYING' | 'RESULTS' | 'BANK' | 'STUDY' | 'ADMIN';
+export type AppView =
+  | 'LOBBY'
+  | 'PREMADE'
+  | 'CREATE'
+  | 'SAVED'
+  | 'PLAYING'
+  | 'RESULTS'
+  | 'BANK'
+  | 'ADMIN';
 
 interface TopBarProps {
   currentView: AppView;
@@ -31,7 +39,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>Quizera</span>
         </button>
 
-        {/* Zone 2: Clean single-line text nav links */}
+        {/* Zone 2: Clean single-line text nav links (max 5 concise labels) */}
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
           <button
             type="button"
@@ -46,6 +54,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => onNavigate('PREMADE')}
+            className={`whitespace-nowrap shrink-0 py-1 transition-colors cursor-pointer border-b-2 ${
+              currentView === 'PREMADE'
+                ? 'text-white border-racing-500'
+                : 'text-slate-300 border-transparent hover:text-white'
+            }`}
+          >
+            Premade Quizzes
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('CREATE')}
             className={`whitespace-nowrap shrink-0 py-1 transition-colors cursor-pointer border-b-2 ${
               currentView === 'CREATE'
@@ -53,7 +72,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'text-slate-300 border-transparent hover:text-white'
             }`}
           >
-            Make Your Own Quiz
+            Make Your Own
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('SAVED')}
+            className={`whitespace-nowrap shrink-0 py-1 transition-colors cursor-pointer border-b-2 ${
+              currentView === 'SAVED'
+                ? 'text-white border-racing-500'
+                : 'text-slate-300 border-transparent hover:text-white'
+            }`}
+          >
+            Saved Quizzes
           </button>
           <button
             type="button"
@@ -66,26 +96,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             Question Bank
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('STUDY')}
-            className={`whitespace-nowrap shrink-0 py-1 transition-colors cursor-pointer border-b-2 ${
-              currentView === 'STUDY'
-                ? 'text-white border-racing-500'
-                : 'text-slate-300 border-transparent hover:text-white'
-            }`}
-          >
-            Study Notes
-          </button>
-          {currentView === 'RESULTS' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('RESULTS')}
-              className="whitespace-nowrap shrink-0 py-1 transition-colors cursor-pointer border-b-2 text-white border-racing-500"
-            >
-              Score Report
-            </button>
-          )}
         </nav>
 
         {/* Zone 3: Upper-Right Corner Admin Panel Button */}
@@ -102,7 +112,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Compact mobile nav row */}
-      <div className="md:hidden border-t border-slate-800 px-4 py-2 flex items-center justify-center gap-5 text-xs font-medium bg-carbon-900">
+      <div className="md:hidden border-t border-slate-800 px-3 py-2 flex items-center justify-center gap-4 text-xs font-medium bg-carbon-900 overflow-x-auto">
         <button
           type="button"
           onClick={() => onNavigate('LOBBY')}
@@ -110,7 +120,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             currentView === 'LOBBY' ? 'text-racing-400 font-semibold' : 'text-slate-300'
           }`}
         >
-          Quiz Setup
+          Setup
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('PREMADE')}
+          className={`whitespace-nowrap shrink-0 cursor-pointer ${
+            currentView === 'PREMADE' ? 'text-racing-400 font-semibold' : 'text-slate-300'
+          }`}
+        >
+          Premade
         </button>
         <button
           type="button"
@@ -119,7 +138,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             currentView === 'CREATE' ? 'text-racing-400 font-semibold' : 'text-slate-300'
           }`}
         >
-          Make Your Own Quiz
+          Make Quiz
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('SAVED')}
+          className={`whitespace-nowrap shrink-0 cursor-pointer ${
+            currentView === 'SAVED' ? 'text-racing-400 font-semibold' : 'text-slate-300'
+          }`}
+        >
+          Saved
         </button>
         <button
           type="button"
@@ -128,16 +156,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             currentView === 'BANK' ? 'text-racing-400 font-semibold' : 'text-slate-300'
           }`}
         >
-          Question Bank
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate('STUDY')}
-          className={`whitespace-nowrap shrink-0 cursor-pointer ${
-            currentView === 'STUDY' ? 'text-racing-400 font-semibold' : 'text-slate-300'
-          }`}
-        >
-          Study Notes
+          Bank
         </button>
       </div>
     </header>

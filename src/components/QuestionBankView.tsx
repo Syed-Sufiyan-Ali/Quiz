@@ -1,48 +1,55 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Eye, EyeOff, Search, ArrowLeft } from 'lucide-react';
-import { QUIZ_QUESTIONS } from '../data/quizQuestions';
-import { LectureFilter, CategoryFilter } from './LobbyView';
+import {
+  PREMADE_QUIZ_PACKS,
+  ALL_PREMADE_QUESTIONS,
+} from '../data/premadeQuizzes';
+import { CategoryFilter } from './LobbyView';
 
 interface QuestionBankViewProps {
   onBackToLobby: () => void;
-  onStartQuiz: () => void;
+  onOpenPremade: () => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   onBackToLobby,
-  onStartQuiz,
+  onOpenPremade,
 }) => {
-  const [lectureFilter, setLectureFilter] = useState<LectureFilter>('ALL');
+  const [packFilter, setPackFilter] = useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [revealedIds, setRevealedIds] = useState<Set<number>>(new Set());
+  const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
 
-  const filtered = QUIZ_QUESTIONS.filter((q) => {
-    const matchLecture = lectureFilter === 'ALL' || q.lecture === lectureFilter;
-    const matchCategory = categoryFilter === 'ALL' || q.category === categoryFilter;
-    const matchSearch =
-      searchQuery.trim() === '' ||
-      q.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      q.explanation.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      q.options.some((opt) =>
-        opt.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    return matchLecture && matchCategory && matchSearch;
-  });
+  const filtered = useMemo(() => {
+    const qLower = searchQuery.trim().toLowerCase();
+    return ALL_PREMADE_QUESTIONS.filter((q) => {
+      const matchPack = packFilter === 'ALL' || q.packId === packFilter;
+      const matchCategory = categoryFilter === 'ALL' || q.category === categoryFilter;
+      const matchSearch =
+        qLower === '' ||
+        q.question.toLowerCase().includes(qLower) ||
+        q.explanation.toLowerCase().includes(qLower) ||
+        q.packTitle.toLowerCase().includes(qLower) ||
+        q.options.some((opt) => opt.toLowerCase().includes(qLower));
+      return matchPack && matchCategory && matchSearch;
+    });
+  }, [packFilter, categoryFilter, searchQuery]);
 
-  const toggleReveal = (id: number) => {
+  const makeKey = (packId: string, qId: number) => `${packId}-${qId}`;
+
+  const toggleReveal = (key: string) => {
     setRevealedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
 
   const revealAll = () => {
-    setRevealedIds(new Set(filtered.map((q) => q.id)));
+    setRevealedIds(new Set(filtered.map((q) => makeKey(q.packId, q.id))));
   };
 
   const hideAll = () => {
@@ -54,7 +61,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
           <p className="text-sm font-medium text-slate-500">
-            Complete Archive · 28 Moderate MCQs
+            Complete Archive · {ALL_PREMADE_QUESTIONS.length} Premade MCQs Across{' '}
+            {PREMADE_QUIZ_PACKS.length} Subjects
           </p>
           <h1 className="font-display text-3xl font-bold text-slate-900 mt-1">
             Question Bank
@@ -71,10 +79,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onStartQuiz}
+            onClick={onOpenPremade}
             className="px-4 py-2 text-sm font-semibold text-white bg-racing-600 rounded-lg hover:bg-racing-700 cursor-pointer whitespace-nowrap shrink-0"
           >
-            Play Quiz
+            Browse Premade Quizzes
           </button>
         </div>
       </div>
@@ -82,42 +90,37 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       {/* Filter & Search Bar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
-            {(['ALL', 'Class 18: Java GUI', 'Class 19: JDBC & SQL'] as LectureFilter[]).map(
-              (lec) => (
-                <button
-                  key={lec}
-                  type="button"
-                  onClick={() => setLectureFilter(lec)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap shrink-0 ${
-                    lectureFilter === lec
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {lec === 'ALL' ? 'All Lectures' : lec}
-                </button>
-              )
-            )}
-          </div>
+          <select
+            aria-label="Filter by subject pack"
+            value={packFilter}
+            onChange={(e) => setPackFilter(e.target.value)}
+            className="px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-100 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-racing-500 cursor-pointer"
+          >
+            <option value="ALL">All Premade Subjects ({ALL_PREMADE_QUESTIONS.length})</option>
+            {PREMADE_QUIZ_PACKS.map((pack) => (
+              <option key={pack.id} value={pack.id}>
+                {pack.title} ({pack.questions.length})
+              </option>
+            ))}
+          </select>
 
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
-            {(['ALL', 'Conceptual', 'Theory', 'Scenario-Based'] as CategoryFilter[]).map(
-              (cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap shrink-0 ${
-                    categoryFilter === cat
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {cat === 'ALL' ? 'All Types' : cat}
-                </button>
-              )
-            )}
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            {(
+              ['ALL', 'Conceptual', 'Critical Thinking', 'Theory', 'Scenario-Based'] as CategoryFilter[]
+            ).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap shrink-0 ${
+                  categoryFilter === cat
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {cat === 'ALL' ? 'All Types' : cat}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -128,13 +131,17 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Swing, PreparedStatement..."
+              placeholder="Search questions or explanations..."
               className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-racing-500"
             />
           </div>
           <button
             type="button"
-            onClick={revealedIds.size === filtered.length && filtered.length > 0 ? hideAll : revealAll}
+            onClick={
+              revealedIds.size === filtered.length && filtered.length > 0
+                ? hideAll
+                : revealAll
+            }
             className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap shrink-0"
           >
             {revealedIds.size === filtered.length && filtered.length > 0
@@ -146,20 +153,21 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
       {/* Question List */}
       <div className="space-y-4">
-        {filtered.map((q) => {
-          const isShown = revealedIds.has(q.id);
+        {filtered.map((q, idx) => {
+          const itemKey = makeKey(q.packId, q.id);
+          const isShown = revealedIds.has(itemKey);
           return (
             <article
-              key={q.id}
+              key={itemKey}
               className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span className="font-mono font-semibold text-slate-800">
-                    Q{String(q.id).padStart(2, '0')}
+                    Q{String(idx + 1).padStart(2, '0')}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-medium text-racing-700">{q.lecture}</span>
+                  <span className="font-medium text-racing-700">{q.packTitle}</span>
                   <span aria-hidden="true">·</span>
                   <span>{q.category}</span>
                   <span aria-hidden="true">·</span>
@@ -168,7 +176,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => toggleReveal(q.id)}
+                  onClick={() => toggleReveal(itemKey)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {isShown ? (
@@ -196,11 +204,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
-                {q.options.map((opt, idx) => {
-                  const isCorrect = isShown && idx === q.correctIndex;
+                {q.options.map((opt, optIdx) => {
+                  const isCorrect = isShown && optIdx === q.correctIndex;
                   return (
                     <div
-                      key={idx}
+                      key={optIdx}
                       className={`p-3 rounded-xl border flex items-start gap-2.5 ${
                         isCorrect
                           ? 'bg-emerald-50 border-emerald-300 text-emerald-950 font-medium'
@@ -208,7 +216,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                       }`}
                     >
                       <span className="font-mono text-xs font-bold shrink-0 mt-0.5">
-                        {OPTION_LETTERS[idx]}.
+                        {OPTION_LETTERS[optIdx]}.
                       </span>
                       <span>{opt}</span>
                     </div>

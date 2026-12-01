@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { QUIZ_QUESTIONS, QuizQuestion } from './data/quizQuestions';
+import { QuizQuestion } from './data/quizQuestions';
+import { PREMADE_QUIZ_PACKS, PremadeQuizPack } from './data/premadeQuizzes';
 import { TopBar, AppView } from './components/TopBar';
 import { LobbyView, QuizConfig, StudentIdentity } from './components/LobbyView';
+import { PremadeQuizzesView } from './components/PremadeQuizzesView';
+import { SavedQuizzesView } from './components/SavedQuizzesView';
 import { QuizStage, QuestionAttempt } from './components/QuizStage';
 import { ResultsView } from './components/ResultsView';
 import { QuestionBankView } from './components/QuestionBankView';
-import { StudyReferenceView } from './components/StudyReferenceView';
 import { AdminPanelView } from './components/AdminPanelView';
 import {
   CustomQuizBuilder,
@@ -21,6 +23,13 @@ import {
   EMAIL_PATTERN,
   submitQuizScore,
   consumeAdminRedirectResult,
+  loadLocalSavedQuizzes,
+  upsertLocalSavedQuiz,
+  removeLocalSavedQuiz,
+  saveCustomQuiz,
+  SavedQuizRecord,
+  SavedQuizTone,
+  SavedQuizDifficulty,
 } from './firebase';
 
 const QUESTION_TIME_LIMIT = 35;
@@ -34,9 +43,19 @@ function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
+interface CustomSavePayload {
+  title: string;
+  subject: string;
+  tone: SavedQuizTone;
+  difficulty: SavedQuizDifficulty;
+  questions: QuizQuestion[];
+}
+
 interface ActiveSessionMeta {
   lectureLabel: string;
   categoryLabel: 'ALL' | 'Conceptual' | 'Critical Thinking' | 'Theory' | 'Scenario-Based';
+  customSavePayload?: CustomSavePayload | null;
+  savedDeckId?: string | null;
 }
 
 export default function App() {
@@ -55,16 +74,21 @@ export default function App() {
     email: '',
   });
   const [config, setConfig] = useState<QuizConfig>({
-    lectureFilter: 'ALL',
+    selectedPackId: PREMADE_QUIZ_PACKS[0].id,
     categoryFilter: 'ALL',
     timedMode: false,
     shuffleQuestions: false,
     soundEnabled: true,
   });
+  const [savedQuizzes, setSavedQuizzes] = useState<SavedQuizRecord[]>(() =>
+    loadLocalSavedQuizzes()
+  );
 
-  const [activeDeck, setActiveDeck] = useState<QuizQuestion[]>(QUIZ_QUESTIONS);
+  const [activeDeck, setActiveDeck] = useState<QuizQuestion[]>(
+    PREMADE_QUIZ_PACKS[0].questions
+  );
   const [activeMeta, setActiveMeta] = useState<ActiveSessionMeta>({
-    lectureLabel: 'ALL',
+    lectureLabel: PREMADE_QUIZ_PACKS[0].title,
     categoryLabel: 'ALL',
   });
   const [certificateId, setCertificateId] = useState<string>(
@@ -139,15 +163,18 @@ export default function App() {
     quizAudio.enabled = config.soundEnabled;
   }, [config.soundEnabled]);
 
+  const activePack = useMemo(() => {
+    return (
+      PREMADE_QUIZ_PACKS.find((p) => p.id === config.selectedPackId) ??
+      PREMADE_QUIZ_PACKS[0]
+    );
+  }, [config.selectedPackId]);
+
   const filteredQuestions = useMemo(() => {
-    return QUIZ_QUESTIONS.filter((q) => {
-      const matchLecture =
-        config.lectureFilter === 'ALL' || q.lecture === config.lectureFilter;
-      const matchCategory =
-        config.categoryFilter === 'ALL' || q.category === config.categoryFilter;
-      return matchLecture && matchCategory;
+    return activePack.questions.filter((q) => {
+      return config.categoryFilter === 'ALL' || q.category === config.categoryFilter;
     });
-  }, [config.lectureFilter, config.categoryFilter]);
+  }, [activePack, config.categoryFilter]);
 
   const startSession = useCallback(
     (customDeck?: QuizQuestion[], customMeta?: ActiveSessionMeta) => {
@@ -177,12 +204,13 @@ export default function App() {
           .toUpperCase()}`
       );
       setActiveDeck(preparedDeck);
-      setActiveMeta(
-        customMeta ?? {
-          lectureLabel: config.lectureFilter,
-          categoryLabel: config.categoryFilter,
-        }
-      );
+
+      const resolvedMeta: ActiveSessionMeta = customMeta ?? {
+        lectureLabel: activePack.title,
+        categoryLabel: config.categoryFilter,
+      };
+      setActiveMeta(resolvedMeta);
+
       setCurrentIndex(0);
       setAttempts({});
       setFlaggedIds(new Set());
@@ -210,11 +238,9 @@ export default function App() {
       }
 
       const deckLabel =
-        customMeta?.lectureLabel && customMeta.lectureLabel !== 'ALL'
-          ? customMeta.lectureLabel
-          : config.lectureFilter === 'ALL'
-            ? 'OOP Class 18 & Class 19'
-            : config.lectureFilter;
+        resolvedMeta.lectureLabel && resolvedMeta.lectureLabel !== 'ALL'
+          ? resolvedMeta.lectureLabel
+          : activePack.title;
 
       setLaunchOverlaySubtitle(
         `${preparedDeck.length} MCQs · ${deckLabel} · Rider ${student.studentName.trim()}`
@@ -226,7 +252,22 @@ export default function App() {
         launchTimerRef.current = null;
       }, 950);
     },
-    [filteredQuestions, config.shuffleQuestions, config.lectureFilter, config.categoryFilter, student]
+    [filteredQuestions, config.shuffleQuestions, config.categoryFilter, activePack, student]
+  );
+
+  const handleStartPremadePack = useCallback(
+    (pack: PremadeQuizPack) => {
+      setConfig((prev) => ({
+        ...prev,
+        selectedPackId: pack.id,
+        categoryFilter: 'ALL',
+      }));
+      startSession(pack.questions, {
+        lectureLabel: pack.title,
+        categoryLabel: 'ALL',
+      });
+    },
+    [startSession]
   );
 
   const handleLaunchCustomQuiz = useCallback(
@@ -235,14 +276,62 @@ export default function App() {
       tone: CustomTone;
       difficulty: CustomDifficulty;
       questions: QuizQuestion[];
+      alreadySavedId?: string;
     }) => {
+      const deckTitle = `${payload.subjectTitle} (${payload.difficulty})`.slice(0, 80);
       startSession(payload.questions, {
-        lectureLabel: `${payload.subjectTitle} (${payload.difficulty})`.slice(0, 80),
+        lectureLabel: deckTitle,
         categoryLabel: payload.tone,
+        savedDeckId: payload.alreadySavedId ?? null,
+        customSavePayload: payload.alreadySavedId
+          ? null
+          : {
+              title: deckTitle,
+              subject: payload.subjectTitle,
+              tone: payload.tone,
+              difficulty: payload.difficulty,
+              questions: payload.questions,
+            },
       });
     },
     [startSession]
   );
+
+  const handleLaunchSavedQuiz = useCallback(
+    (quiz: SavedQuizRecord) => {
+      startSession(quiz.questions, {
+        lectureLabel: quiz.title,
+        categoryLabel: quiz.tone,
+        savedDeckId: quiz.id,
+        customSavePayload: null,
+      });
+    },
+    [startSession]
+  );
+
+  const handleSaveQuizToLibrary = useCallback((record: SavedQuizRecord) => {
+    const next = upsertLocalSavedQuiz(record);
+    setSavedQuizzes(next);
+  }, []);
+
+  const handleDeleteSavedQuiz = useCallback((id: string) => {
+    const next = removeLocalSavedQuiz(id);
+    setSavedQuizzes(next);
+  }, []);
+
+  const handleSaveActiveQuizDeck = useCallback(async () => {
+    if (!activeMeta.customSavePayload || activeMeta.savedDeckId) return;
+    const saved = await saveCustomQuiz({
+      ...activeMeta.customSavePayload,
+      creatorName: student.studentName.trim() || 'Quizera Student',
+    });
+    setSavedQuizzes(loadLocalSavedQuizzes());
+    setActiveMeta((prev) => ({
+      ...prev,
+      savedDeckId: saved.id,
+      customSavePayload: null,
+    }));
+  }, [activeMeta, student.studentName]);
 
   const persistScore = useCallback(async () => {
     if (hasSubmittedRef.current) return;
@@ -489,13 +578,27 @@ export default function App() {
           <LobbyView
             config={config}
             student={student}
+            activePack={activePack}
+            savedQuizzes={savedQuizzes}
             matchingCount={filteredQuestions.length}
             onChangeConfig={setConfig}
             onChangeStudent={setStudent}
             onStartQuiz={() => startSession()}
+            onLaunchSavedQuiz={handleLaunchSavedQuiz}
+            onOpenPremade={() => setView('PREMADE')}
             onOpenCustomQuiz={() => setView('CREATE')}
-            onOpenStudy={() => setView('STUDY')}
+            onOpenSavedQuizzes={() => setView('SAVED')}
             onOpenBank={() => setView('BANK')}
+          />
+        )}
+
+        {view === 'PREMADE' && (
+          <PremadeQuizzesView
+            student={student}
+            onChangeStudent={setStudent}
+            onStartPack={handleStartPremadePack}
+            onOpenCustomQuiz={() => setView('CREATE')}
+            onBackToLobby={() => setView('LOBBY')}
           />
         )}
 
@@ -504,6 +607,21 @@ export default function App() {
             student={student}
             onChangeStudent={setStudent}
             onLaunchCustomQuiz={handleLaunchCustomQuiz}
+            onSaveQuizToLibrary={handleSaveQuizToLibrary}
+            onOpenSavedQuizzes={() => setView('SAVED')}
+            onBackToLobby={() => setView('LOBBY')}
+          />
+        )}
+
+        {view === 'SAVED' && (
+          <SavedQuizzesView
+            savedQuizzes={savedQuizzes}
+            student={student}
+            onChangeStudent={setStudent}
+            onLaunchSavedQuiz={handleLaunchSavedQuiz}
+            onImportSavedQuiz={handleSaveQuizToLibrary}
+            onDeleteSavedQuiz={handleDeleteSavedQuiz}
+            onOpenCustomQuiz={() => setView('CREATE')}
             onBackToLobby={() => setView('LOBBY')}
           />
         )}
@@ -546,6 +664,9 @@ export default function App() {
             saveStatus={saveStatus}
             saveError={saveError}
             onRetrySave={() => void persistScore()}
+            canSaveQuizDeck={Boolean(activeMeta.customSavePayload || activeMeta.savedDeckId)}
+            quizDeckSavedId={activeMeta.savedDeckId ?? null}
+            onSaveQuizDeck={handleSaveActiveQuizDeck}
             questions={activeDeck}
             attempts={attempts}
             flaggedIds={flaggedIds}
@@ -554,21 +675,14 @@ export default function App() {
             elapsedSeconds={elapsedSeconds}
             onPlayAgain={() => startSession(activeDeck, activeMeta)}
             onRetryMissed={(missed) => startSession(missed, activeMeta)}
-            onOpenStudy={() => setView('STUDY')}
+            onOpenPremade={() => setView('PREMADE')}
           />
         )}
 
         {view === 'BANK' && (
           <QuestionBankView
             onBackToLobby={() => setView('LOBBY')}
-            onStartQuiz={() => startSession()}
-          />
-        )}
-
-        {view === 'STUDY' && (
-          <StudyReferenceView
-            onBackToLobby={() => setView('LOBBY')}
-            onStartQuiz={() => startSession()}
+            onOpenPremade={() => setView('PREMADE')}
           />
         )}
 
@@ -587,39 +701,63 @@ export default function App() {
       </div>
 
       <footer className="border-t border-slate-800 bg-carbon-950 text-slate-300 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-          <span className="flex items-center gap-2">
-            <span className="inline-block h-2.5 w-4 rounded-xs bmw-m-stripe shrink-0" aria-hidden="true" />
-            <span>
-              Quizera · Based on OOP Class 18 (GUI) &amp; Class 19 (JDBC) plus Custom Subject Quizzes
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-slate-300">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
+            <span
+              className="inline-block h-2.5 w-4 rounded-xs bmw-m-stripe shrink-0"
+              aria-hidden="true"
+            />
+            <span className="font-semibold text-white">Quizera</span>
+            <span className="text-slate-500" aria-hidden="true">
+              ·
             </span>
-          </span>
-          <div className="flex items-center gap-4">
+            <span className="text-slate-400">
+              Premade, Custom &amp; Saved Student Quizzes
+            </span>
+          </div>
+
+          <div className="text-center text-xs">
+            <span className="text-slate-400">Dev Team: </span>
+            <span className="font-semibold text-white">Syed Sufiyan Ali</span>
+            <span className="text-mcyan-500 mx-1.5" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-semibold text-white">Atif Ubed Soomro</span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-4 text-slate-400">
             <button
               type="button"
-              onClick={() => setView('CREATE')}
-              className="hover:text-white cursor-pointer"
+              onClick={() => setView('PREMADE')}
+              className="hover:text-white cursor-pointer whitespace-nowrap"
             >
-              Make Your Own Quiz
+              Premade Quizzes
             </button>
             <button
               type="button"
-              onClick={() => setView('STUDY')}
-              className="hover:text-white cursor-pointer"
+              onClick={() => setView('CREATE')}
+              className="hover:text-white cursor-pointer whitespace-nowrap"
             >
-              Study Notes
+              Make Your Own
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('SAVED')}
+              className="hover:text-white cursor-pointer whitespace-nowrap"
+            >
+              Saved Quizzes
             </button>
             <button
               type="button"
               onClick={() => setView('BANK')}
-              className="hover:text-white cursor-pointer"
+              className="hover:text-white cursor-pointer whitespace-nowrap"
             >
-              28-Question Bank
+              Question Bank
             </button>
             <button
               type="button"
               onClick={() => setView('ADMIN')}
-              className="hover:text-racing-400 cursor-pointer"
+              className="hover:text-racing-400 cursor-pointer whitespace-nowrap"
             >
               Admin Panel
             </button>

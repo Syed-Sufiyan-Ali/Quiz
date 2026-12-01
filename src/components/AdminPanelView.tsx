@@ -428,7 +428,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           email: row.email,
           subjectTitle:
             row.lectureFilter === 'ALL'
-              ? 'OOP Class 18 (Java GUI) & Class 19 (JDBC)'
+              ? 'Quizera Assessment'
               : row.lectureFilter,
           accuracy: row.accuracy,
           score: row.score,
@@ -888,19 +888,19 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           />
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl self-start sm:self-auto">
-          {['ALL', 'Class 18: Java GUI', 'Class 19: JDBC & SQL'].map((lec) => (
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl self-start sm:self-auto">
+          {['ALL', ...Array.from(new Set(submissions.map((s) => s.lectureFilter))).slice(0, 4)].map((deck) => (
             <button
-              key={lec}
+              key={deck}
               type="button"
-              onClick={() => setLectureFilter(lec)}
+              onClick={() => setLectureFilter(deck)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap shrink-0 ${
-                lectureFilter === lec
+                lectureFilter === deck
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {lec === 'ALL' ? 'All Decks' : lec}
+              {deck === 'ALL' ? 'All Decks' : deck}
             </button>
           ))}
         </div>

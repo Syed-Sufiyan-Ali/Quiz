@@ -6,6 +6,8 @@ import {
   BookOpen,
   RefreshCw,
   Flag,
+  Bookmark,
+  CheckCircle,
 } from 'lucide-react';
 import { QuizQuestion, LectureSource, QuestionCategory } from '../data/quizQuestions';
 import { QuestionAttempt } from './QuizStage';
@@ -20,6 +22,9 @@ interface ResultsViewProps {
   saveStatus: 'idle' | 'saving' | 'saved' | 'error';
   saveError: string | null;
   onRetrySave: () => void;
+  canSaveQuizDeck?: boolean;
+  quizDeckSavedId?: string | null;
+  onSaveQuizDeck?: () => Promise<void>;
   questions: QuizQuestion[];
   attempts: Record<number, QuestionAttempt>;
   flaggedIds: Set<number>;
@@ -28,7 +33,7 @@ interface ResultsViewProps {
   elapsedSeconds: number;
   onPlayAgain: () => void;
   onRetryMissed: (missedQuestions: QuizQuestion[]) => void;
-  onOpenStudy: () => void;
+  onOpenPremade: () => void;
 }
 
 type ReviewFilter = 'ALL' | 'MISSED' | 'FLAGGED';
@@ -42,6 +47,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   saveStatus,
   saveError,
   onRetrySave,
+  canSaveQuizDeck = false,
+  quizDeckSavedId = null,
+  onSaveQuizDeck,
   questions,
   attempts,
   flaggedIds,
@@ -50,9 +58,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   elapsedSeconds,
   onPlayAgain,
   onRetryMissed,
-  onOpenStudy,
+  onOpenPremade,
 }) => {
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('ALL');
+  const [savingDeck, setSavingDeck] = useState(false);
 
   const correctCount = questions.filter(
     (q) => attempts[q.id]?.selectedIndex === q.correctIndex
@@ -106,10 +115,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
   const performanceMessage =
     accuracy >= 85
-      ? 'Strong mastery across both GUI design and JDBC execution.'
+      ? 'Strong mastery across this subject’s core concepts and scenarios.'
       : accuracy >= 65
-        ? 'Solid foundation—review the missed slide explanations below to close gaps.'
-        : 'Good practice run—revisit the Study Notes and retry your missed questions.';
+        ? 'Solid foundation—review the missed explanations below to close gaps.'
+        : 'Good practice run—review the explanations below and retry your missed questions.';
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
@@ -190,11 +199,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
         autoSendOnMount={true}
       />
 
-      {/* Diagnostic Breakdown by Lecture & Question Type */}
+      {/* Diagnostic Breakdown by Topic & Question Type */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
           <h2 className="font-display text-lg font-bold text-slate-900">
-            Breakdown by Lecture
+            Breakdown by Topic
           </h2>
           <div className="space-y-4">
             {lectureStats.map((stat) => {
@@ -269,13 +278,37 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           </button>
         )}
 
+        {canSaveQuizDeck && onSaveQuizDeck && (
+          <button
+            type="button"
+            disabled={savingDeck || Boolean(quizDeckSavedId)}
+            onClick={() => {
+              setSavingDeck(true);
+              void onSaveQuizDeck().finally(() => setSavingDeck(false));
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-carbon-950 hover:bg-mblue-600 rounded-xl disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          >
+            {quizDeckSavedId ? (
+              <>
+                <CheckCircle className="w-4 h-4 text-emerald-400" />
+                <span>Saved to Saved Quizzes</span>
+              </>
+            ) : (
+              <>
+                <Bookmark className="w-4 h-4 text-mcyan-500" />
+                <span>{savingDeck ? 'Saving Quiz...' : 'Save This Quiz'}</span>
+              </>
+            )}
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={onOpenStudy}
+          onClick={onOpenPremade}
           className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
         >
           <BookOpen className="w-4 h-4 text-slate-500" />
-          <span>Open Study Notes</span>
+          <span>Browse Premade Quizzes</span>
         </button>
       </div>
 
@@ -283,7 +316,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
       <section className="space-y-5 pt-4 border-t border-slate-200">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h2 className="font-display text-2xl font-bold text-slate-900">
-            Answer Review &amp; Slide Explanations
+            Answer Review &amp; Explanations
           </h2>
 
           <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start">

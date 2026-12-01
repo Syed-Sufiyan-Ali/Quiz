@@ -254,7 +254,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                <span>Slide Hint</span>
+                <span>Hint</span>
               </button>
 
               <button
@@ -418,7 +418,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
                       <Lightbulb className="w-4 h-4" />
-                      <span>Slide Hint Unlocked</span>
+                      <span>Hint Unlocked</span>
                     </div>
                     <p className="text-sm text-amber-950 leading-relaxed">
                       {question.hint}
@@ -434,7 +434,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                     <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">
                       1–4
                     </code>
-                    ) to lock your response and view the detailed slide explanation.
+                    ) to lock your response and view the detailed explanation.
                   </p>
                 )}
               </>
@@ -475,7 +475,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                 </p>
 
                 <p className="text-xs font-medium text-slate-500 pt-1">
-                  Reference: {question.lecture} · {question.slideRef}
+                  Topic: {question.lecture} · {question.slideRef}
                 </p>
               </div>
             )}
