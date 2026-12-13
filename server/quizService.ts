@@ -2,6 +2,7 @@ import path from 'path';
 import multer from 'multer';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import { HttpServiceError } from './certificateService';
+import { verifyFileMagicBytes } from './firewall';
 
 const ALLOWED_MIMES = new Set([
   'application/pdf',
@@ -11,6 +12,10 @@ const ALLOWED_MIMES = new Set([
 const ALLOWED_COUNTS = new Set([5, 10, 20, 40, 50]);
 const ALLOWED_TONES = new Set(['Conceptual', 'Critical Thinking', 'Theory']);
 const ALLOWED_DIFFICULTIES = new Set(['Easy', 'Medium', 'Hard']);
+
+function stripControlChars(value: string): string {
+  return value.replace(/[\x00-\x1f\x7f]+/g, ' ').trim();
+}
 
 export const quizUploadMiddleware = multer({
   storage: multer.memoryStorage(),
@@ -33,7 +38,7 @@ export const quizUploadMiddleware = multer({
 });
 
 function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new HttpServiceError(
       500,
@@ -73,10 +78,21 @@ export async function generateCustomQuizFromFiles(input: GenerateQuizInput) {
     );
   }
 
-  const rawTone = String(input.tone ?? 'Conceptual').trim();
+  for (const file of files) {
+    const safeName = path.basename(file.originalname).slice(0, 80);
+    const sig = verifyFileMagicBytes(file.buffer, file.mimetype, safeName);
+    if (!sig.ok) {
+      throw new HttpServiceError(
+        400,
+        sig.error || 'Uploaded file failed signature verification.'
+      );
+    }
+  }
+
+  const rawTone = stripControlChars(String(input.tone ?? 'Conceptual'));
   const tone = ALLOWED_TONES.has(rawTone) ? rawTone : 'Conceptual';
 
-  const rawDifficulty = String(input.difficulty ?? 'Medium').trim();
+  const rawDifficulty = stripControlChars(String(input.difficulty ?? 'Medium'));
   const difficulty = ALLOWED_DIFFICULTIES.has(rawDifficulty)
     ? rawDifficulty
     : 'Medium';
@@ -86,9 +102,13 @@ export async function generateCustomQuizFromFiles(input: GenerateQuizInput) {
     ? rawCount
     : Math.min(50, Math.max(5, Math.round(rawCount) || 10));
 
-  const rawSubject = String(input.subject ?? '').trim();
+  const rawSubject = stripControlChars(String(input.subject ?? ''));
+  const firstSafeName = path
+    .basename(files[0].originalname)
+    .replace(/[^\w.\- ]+/g, '_')
+    .slice(0, 60);
   const firstBaseName = path
-    .basename(files[0].originalname, path.extname(files[0].originalname))
+    .basename(firstSafeName, path.extname(firstSafeName))
     .replace(/[_-]+/g, ' ')
     .trim();
   const subjectTitle = (rawSubject || firstBaseName || 'Custom Study Deck')
@@ -128,7 +148,7 @@ Generate EXACTLY ${count} multiple-choice questions (MCQs) strictly grounded in 
 Requirements:
 - Tone: ${tone}. ${toneGuidance[tone]}
 - Difficulty: ${difficulty}. ${difficultyGuidance[difficulty]}
-- Every question MUST have exactly 4 distinct, plausible answer options (no "All of the above" unless strictly necessary), 1 correctIndex (0, 1, 2, or 3), a short helpful hint (1 sentence), a concise explanation (1-2 sentences citing the concept from the material), and a short slideRef (e.g., "Page 3 · Core Concept" or "Diagram · Section 2").
+- Every question MUST have exactly 4 distinct, plausible answer options (no "All of the above" and never reference option letters like "Both A and B" so options can be safely shuffled), 1 correctIndex (0, 1, 2, or 3), a short helpful hint (1 sentence), a concise explanation (1-2 sentences citing the concept from the material), and a short slideRef (e.g., "Page 3 · Core Concept" or "Diagram · Section 2").
 - If a question involves code or formulas, put only plain readable text or clean short code lines in codeSnippet if helpful, otherwise omit codeSnippet.
 - Keep options crisp and balanced in length so the correct answer is not obvious by length.
 - Distribute correctIndex fairly evenly across 0, 1, 2, and 3.`;

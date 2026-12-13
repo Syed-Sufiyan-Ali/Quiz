@@ -124,7 +124,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Top Score Summary Banner */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+        <div className="supra-trd-stripe h-1.5 w-full" aria-hidden="true" />
         <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
         <div className="space-y-2.5 max-w-2xl">
           <p className="text-sm font-medium text-slate-500">
@@ -245,7 +245,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   </div>
                   <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-mblue-500 rounded-full"
+                      className="h-full bg-boost-500 rounded-full"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -286,7 +286,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               setSavingDeck(true);
               void onSaveQuizDeck().finally(() => setSavingDeck(false));
             }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-carbon-950 hover:bg-mblue-600 rounded-xl disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-carbon-950 hover:bg-boost-600 rounded-xl disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
             {quizDeckSavedId ? (
               <>
@@ -295,7 +295,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               </>
             ) : (
               <>
-                <Bookmark className="w-4 h-4 text-mcyan-500" />
+                <Bookmark className="w-4 h-4 text-boost-400" />
                 <span>{savingDeck ? 'Saving Quiz...' : 'Save This Quiz'}</span>
               </>
             )}
@@ -362,7 +362,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
-            {visibleReviewQuestions.map((q) => {
+            {visibleReviewQuestions.map((q, idx) => {
               const a = attempts[q.id];
               const gotRight = a?.selectedIndex === q.correctIndex;
               const flagged = flaggedIds.has(q.id);
@@ -375,7 +375,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span className="font-mono font-semibold text-slate-800">
-                        Q{String(q.id).padStart(2, '0')}
+                        Q{String(idx + 1).padStart(2, '0')}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="font-medium text-racing-700">{q.lecture}</span>

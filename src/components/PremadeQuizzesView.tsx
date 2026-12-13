@@ -95,7 +95,7 @@ export const PremadeQuizzesView: React.FC<PremadeQuizzesViewProps> = ({
           <button
             type="button"
             onClick={onOpenCustomQuiz}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-carbon-950 hover:bg-mblue-600 rounded-lg cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-carbon-950 hover:bg-racing-600 rounded-lg cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
             <span>Make Your Own Quiz</span>
           </button>
@@ -104,7 +104,7 @@ export const PremadeQuizzesView: React.FC<PremadeQuizzesViewProps> = ({
 
       {/* Student Identity Strip (for Score & Certificate Recording) */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="bmw-m-stripe h-1 w-full" aria-hidden="true" />
+        <div className="supra-trd-stripe h-1 w-full" aria-hidden="true" />
         <div className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-slate-900">
@@ -225,7 +225,7 @@ export const PremadeQuizzesView: React.FC<PremadeQuizzesViewProps> = ({
             >
               <div>
                 <div className="bg-carbon-950 text-white px-6 py-4 flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-mcyan-500 truncate">
+                  <span className="text-xs font-medium text-boost-400 truncate">
                     {pack.subject}
                   </span>
                   <span className="font-mono text-xs font-semibold text-racing-400 tabular-nums shrink-0">
@@ -248,7 +248,7 @@ export const PremadeQuizzesView: React.FC<PremadeQuizzesViewProps> = ({
 
               <div className="px-6 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
                 <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                  <BookOpenCheck className="w-3.5 h-3.5 text-mblue-500" />
+                  <BookOpenCheck className="w-3.5 h-3.5 text-boost-600" />
                   <span>Ready to Launch</span>
                 </span>
                 <button

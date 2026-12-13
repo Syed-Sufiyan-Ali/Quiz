@@ -24,8 +24,9 @@ import {
   saveCustomQuiz,
   SavedQuizRecord,
 } from '../firebase';
-import { S1000RRRevLoader } from './S1000RRRevLoader';
+import { SupraDriftLoader } from './SupraDriftLoader';
 import { quizAudio } from '../utils/sound';
+import { fetchFirewallTicket } from '../utils/firewall';
 
 export type CustomTone = 'Conceptual' | 'Critical Thinking' | 'Theory';
 export type CustomDifficulty = 'Easy' | 'Medium' | 'Hard';
@@ -228,8 +229,15 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
       formData.append('difficulty', difficulty);
       formData.append('count', String(count));
 
+      const ticket = await fetchFirewallTicket('quiz-generate');
+      const headers: Record<string, string> = {};
+      if (ticket) {
+        headers['X-Quizera-Firewall'] = ticket;
+      }
+
       const response = await fetch('/api/quiz/generate', {
         method: 'POST',
+        headers,
         body: formData,
       });
 
@@ -365,17 +373,17 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
       </div>
 
       {isGenerating && (
-        <S1000RRRevLoader
+        <SupraDriftLoader
           variant="panel"
           title={`Generating ${count} ${difficulty} Questions`}
-          subtitle={`Revving through ${uploads.length} attached file${uploads.length > 1 ? 's' : ''} (${tone} mode)`}
+          subtitle={`Spooling through ${uploads.length} attached file${uploads.length > 1 ? 's' : ''} (${tone} mode)`}
         />
       )}
 
       {/* Generated & Saved Quiz Staging Panel */}
       {generatedDraft && !isGenerating && (
         <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm animate-pop-in">
-          <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+          <div className="supra-trd-stripe h-1.5 w-full" aria-hidden="true" />
           <div className="p-6 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
@@ -416,7 +424,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                       setCopiedSavedId(true);
                       window.setTimeout(() => setCopiedSavedId(false), 1800);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-mono font-semibold text-mblue-600 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-mono font-semibold text-boost-600 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {copiedSavedId ? (
                       <>
@@ -611,7 +619,7 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
 
         {/* Right: Quiz Controls, Save Options & Student Identity */}
         <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+          <div className="supra-trd-stripe h-1.5 w-full" aria-hidden="true" />
           <div className="p-6 space-y-6">
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -862,9 +870,9 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
                 type="button"
                 disabled={isGenerating || isSaving}
                 onClick={() => void runGeneration(false)}
-                className="w-full flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-carbon-950 hover:bg-mblue-600 rounded-xl disabled:opacity-60 cursor-pointer transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-carbon-950 hover:bg-boost-600 rounded-xl disabled:opacity-60 cursor-pointer transition-colors"
               >
-                <Bookmark className="w-4 h-4 text-mcyan-500" />
+                <Bookmark className="w-4 h-4 text-boost-400" />
                 <span>Generate &amp; Save Quiz Only</span>
               </button>
 

@@ -74,25 +74,12 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const safeError = rawMessage.toLowerCase().includes('permission')
+    ? 'Missing or insufficient permissions.'
+    : 'Database request failed.';
+  console.error(`Firestore ${operationType} failed at ${path ?? 'unknown'}: ${safeError}`);
+  throw new Error(safeError);
 }
 
 async function testConnection() {
@@ -133,12 +120,20 @@ export interface QuizSubmissionRecord extends QuizSubmissionInput {
 export async function submitQuizScore(
   input: QuizSubmissionInput
 ): Promise<string> {
-  const cleanName = input.studentName.trim().slice(0, 60);
+  const cleanName = input.studentName
+    .replace(/[\x00-\x1f\x7f]+/g, ' ')
+    .trim()
+    .slice(0, 60);
   const cleanRoll = input.rollNo
+    .replace(/[\x00-\x1f\x7f]+/g, ' ')
     .trim()
     .replace(/[^a-zA-Z0-9_\-/. ]/g, '')
     .slice(0, 32);
-  const cleanEmail = input.email.trim().toLowerCase().slice(0, 120);
+  const cleanEmail = input.email
+    .replace(/[\x00-\x1f\x7f]+/g, '')
+    .trim()
+    .toLowerCase()
+    .slice(0, 120);
 
   if (cleanName.length < 2 || cleanRoll.length < 2) {
     throw new Error('Student Name and Roll No must each be at least 2 characters.');
@@ -149,11 +144,18 @@ export async function submitQuizScore(
 
   const totalQuestions = Math.max(1, Math.min(50, Math.round(input.totalQuestions)));
   const correctCount = Math.max(0, Math.min(totalQuestions, Math.round(input.correctCount)));
-  const score = Math.max(0, Math.min(25000, Math.round(input.score)));
-  const accuracy = Math.max(0, Math.min(100, Math.round(input.accuracy)));
-  const bestStreak = Math.max(0, Math.min(50, Math.round(input.bestStreak)));
+  const score = Math.max(0, Math.min(correctCount * 300, Math.round(input.score)));
+  const accuracy = Math.max(
+    0,
+    Math.min(100, Math.round((correctCount / totalQuestions) * 100))
+  );
+  const bestStreak = Math.max(0, Math.min(correctCount, Math.round(input.bestStreak)));
   const elapsedSeconds = Math.max(0, Math.min(86400, Math.round(input.elapsedSeconds)));
-  const cleanLecture = (input.lectureFilter || 'ALL').trim().slice(0, 80) || 'ALL';
+  const cleanLecture =
+    (input.lectureFilter || 'ALL')
+      .replace(/[\x00-\x1f\x7f]+/g, ' ')
+      .trim()
+      .slice(0, 80) || 'ALL';
 
   const submissionId = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const path = `submissions/${submissionId}`;
@@ -289,22 +291,133 @@ export interface SavedQuizRecord extends SavedQuizInput {
 }
 
 const SAVED_QUIZZES_STORAGE_KEY = 'quizera_saved_quizzes_v1';
+const VALID_CATEGORIES = new Set([
+  'Conceptual',
+  'Critical Thinking',
+  'Theory',
+  'Scenario-Based',
+]);
+
+function sanitizeSavedQuestionList(
+  rawQuestions: unknown,
+  fallbackSubject: string,
+  fallbackTone: SavedQuizTone
+): QuizQuestion[] {
+  if (!Array.isArray(rawQuestions)) return [];
+  const usedIds = new Set<number>();
+  const sanitized: QuizQuestion[] = [];
+
+  for (let i = 0; i < Math.min(50, rawQuestions.length); i++) {
+    const item = rawQuestions[i];
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const rawOptions = Array.isArray(obj.options) ? obj.options : [];
+    if (rawOptions.length < 4) continue;
+
+    const options: [string, string, string, string] = [
+      String(rawOptions[0] ?? '').slice(0, 300),
+      String(rawOptions[1] ?? '').slice(0, 300),
+      String(rawOptions[2] ?? '').slice(0, 300),
+      String(rawOptions[3] ?? '').slice(0, 300),
+    ];
+    if (options.some((opt) => opt.trim().length === 0)) continue;
+
+    const questionText = String(obj.question ?? '').trim().slice(0, 600);
+    if (questionText.length < 3) continue;
+
+    let numericId = Math.round(Number(obj.id) || i + 1);
+    if (!Number.isFinite(numericId) || numericId <= 0 || usedIds.has(numericId)) {
+      numericId = 10000 + i + 1;
+    }
+    usedIds.add(numericId);
+
+    const rawIdx = Number(obj.correctIndex);
+    const correctIndex: 0 | 1 | 2 | 3 =
+      rawIdx === 0 || rawIdx === 1 || rawIdx === 2 || rawIdx === 3 ? rawIdx : 0;
+
+    const rawCat = String(obj.category ?? fallbackTone);
+    const category = VALID_CATEGORIES.has(rawCat)
+      ? (rawCat as QuizQuestion['category'])
+      : fallbackTone;
+
+    const rawSnippet =
+      obj.codeSnippet && typeof obj.codeSnippet === 'object'
+        ? (obj.codeSnippet as Record<string, unknown>)
+        : null;
+    const codeText = rawSnippet ? String(rawSnippet.code ?? '').trim().slice(0, 1200) : '';
+
+    sanitized.push({
+      id: numericId,
+      lecture: String(obj.lecture ?? fallbackSubject).slice(0, 80),
+      category,
+      slideRef: String(obj.slideRef ?? `Question ${i + 1}`).slice(0, 80),
+      question: questionText,
+      options,
+      correctIndex,
+      hint: String(obj.hint ?? '').slice(0, 300),
+      explanation: String(obj.explanation ?? '').slice(0, 500),
+      ...(codeText
+        ? {
+            codeSnippet: {
+              language:
+                String(rawSnippet?.language ?? '').toLowerCase() === 'sql'
+                  ? 'sql'
+                  : 'java',
+              code: codeText,
+            },
+          }
+        : {}),
+    });
+  }
+
+  return sanitized;
+}
 
 export function loadLocalSavedQuizzes(): SavedQuizRecord[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(SAVED_QUIZZES_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw || raw.length > 512 * 1024) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is SavedQuizRecord =>
-        Boolean(item) &&
-        typeof item.id === 'string' &&
-        typeof item.title === 'string' &&
-        Array.isArray(item.questions) &&
-        item.questions.length > 0
-    );
+    const validRecords: SavedQuizRecord[] = [];
+    for (const item of parsed.slice(0, 40)) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      if (typeof obj.id !== 'string' || !/^[a-zA-Z0-9_-]{4,128}$/.test(obj.id)) {
+        continue;
+      }
+      const title = String(obj.title ?? '').trim().slice(0, 80);
+      if (title.length < 2) continue;
+      const subject = String(obj.subject ?? title).trim().slice(0, 60) || 'General Study';
+      const tone: SavedQuizTone =
+        obj.tone === 'Critical Thinking' || obj.tone === 'Theory'
+          ? obj.tone
+          : 'Conceptual';
+      const difficulty: SavedQuizDifficulty =
+        obj.difficulty === 'Easy' || obj.difficulty === 'Hard'
+          ? obj.difficulty
+          : 'Medium';
+      const questions = sanitizeSavedQuestionList(obj.questions, subject, tone);
+      if (questions.length === 0) continue;
+
+      validRecords.push({
+        id: obj.id,
+        title,
+        subject,
+        tone,
+        difficulty,
+        questions,
+        questionCount: questions.length,
+        creatorName: String(obj.creatorName ?? 'Quizera Student').trim().slice(0, 60) || 'Quizera Student',
+        createdAtIso:
+          typeof obj.createdAtIso === 'string'
+            ? obj.createdAtIso.slice(0, 40)
+            : new Date().toISOString(),
+        syncedToCloud: Boolean(obj.syncedToCloud),
+      });
+    }
+    return validRecords;
   } catch {
     return [];
   }
@@ -437,15 +550,28 @@ export async function fetchSavedQuizById(quizId: string): Promise<SavedQuizRecor
     if (!snap.exists()) return null;
     const data = snap.data();
     const ts = data.createdAt as Timestamp | undefined;
+    const subject = String(data.subject ?? 'General Study').trim().slice(0, 60) || 'General Study';
+    const tone: SavedQuizTone =
+      data.tone === 'Critical Thinking' || data.tone === 'Theory'
+        ? data.tone
+        : 'Conceptual';
+    const difficulty: SavedQuizDifficulty =
+      data.difficulty === 'Easy' || data.difficulty === 'Hard'
+        ? data.difficulty
+        : 'Medium';
+    const questions = sanitizeSavedQuestionList(data.questions, subject, tone);
+    if (questions.length === 0) {
+      throw new Error('The requested quiz contains no valid questions.');
+    }
     const record: SavedQuizRecord = {
       id: snap.id,
-      title: String(data.title ?? 'Saved Quiz'),
-      subject: String(data.subject ?? 'General Study'),
-      tone: (data.tone as SavedQuizTone) ?? 'Conceptual',
-      difficulty: (data.difficulty as SavedQuizDifficulty) ?? 'Medium',
-      questionCount: Number(data.questionCount ?? (Array.isArray(data.questions) ? data.questions.length : 0)),
-      questions: Array.isArray(data.questions) ? (data.questions as QuizQuestion[]) : [],
-      creatorName: String(data.creatorName ?? 'Quizera Student'),
+      title: String(data.title ?? 'Saved Quiz').trim().slice(0, 80) || 'Saved Quiz',
+      subject,
+      tone,
+      difficulty,
+      questionCount: questions.length,
+      questions,
+      creatorName: String(data.creatorName ?? 'Quizera Student').trim().slice(0, 60) || 'Quizera Student',
       createdAtIso:
         ts && typeof ts.toDate === 'function'
           ? ts.toDate().toISOString()

@@ -140,13 +140,13 @@ export const QuizStage: React.FC<QuizStageProps> = ({
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
-      {/* BMW S1000RR TFT Cockpit HUD Strip */}
+      {/* Toyota Supra MK4 Digital Cockpit HUD Strip */}
       <div className="bg-carbon-950 text-white border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div className="bmw-m-stripe h-1 w-full" aria-hidden="true" />
+        <div className="supra-trd-stripe h-1 w-full" aria-hidden="true" />
         <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-5 sm:gap-6">
             <div className="pr-3 border-r border-slate-800">
-              <span className="text-xs font-medium text-slate-400 block">Rider</span>
+              <span className="text-xs font-medium text-slate-400 block">Driver</span>
               <span className="text-sm font-semibold text-white">
                 {studentName}{' '}
                 <span className="font-mono text-xs text-slate-400">· {rollNo}</span>
@@ -162,7 +162,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
 
             <div className="hidden sm:block w-36 h-2 bg-slate-800 rounded-full overflow-hidden">
               <div
-                className="h-full bmw-m-stripe transition-all duration-200"
+                className="h-full supra-trd-stripe transition-all duration-200"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -175,8 +175,8 @@ export const QuizStage: React.FC<QuizStageProps> = ({
             </div>
 
             <div>
-              <span className="text-xs font-medium text-slate-400 block">Streak</span>
-              <span className="font-mono text-sm font-bold text-mcyan-500 tabular-nums">
+              <span className="text-xs font-medium text-slate-400 block">Boost Streak</span>
+              <span className="font-mono text-sm font-bold text-boost-400 tabular-nums">
                 {streak}x
               </span>
             </div>
@@ -194,7 +194,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
                 {timeLeft <= 10 ? (
                   <AlertTriangle className="w-3.5 h-3.5 text-racing-400" />
                 ) : (
-                  <Clock className="w-3.5 h-3.5 text-mcyan-500" />
+                  <Clock className="w-3.5 h-3.5 text-boost-400" />
                 )}
                 <span>
                   {timeLeft}s {timeLeft <= 10 ? '· LOW TIME' : ''}
@@ -209,7 +209,7 @@ export const QuizStage: React.FC<QuizStageProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-carbon-900 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
             >
               {soundEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 text-mcyan-500" />
+                <Volume2 className="w-3.5 h-3.5 text-boost-400" />
               ) : (
                 <VolumeX className="w-3.5 h-3.5 text-slate-400" />
               )}

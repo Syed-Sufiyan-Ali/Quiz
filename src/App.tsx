@@ -15,8 +15,9 @@ import {
   CustomTone,
   CustomDifficulty,
 } from './components/CustomQuizBuilder';
-import { S1000RRRevLoader } from './components/S1000RRRevLoader';
+import { SupraDriftLoader } from './components/SupraDriftLoader';
 import { quizAudio } from './utils/sound';
+import { shuffleBidirectional, prepareShuffledDeck } from './utils/shuffle';
 import {
   auth,
   ADMIN_EMAIL,
@@ -33,15 +34,6 @@ import {
 } from './firebase';
 
 const QUESTION_TIME_LIMIT = 35;
-
-function shuffleArray<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 interface CustomSavePayload {
   title: string;
@@ -77,7 +69,7 @@ export default function App() {
     selectedPackId: PREMADE_QUIZ_PACKS[0].id,
     categoryFilter: 'ALL',
     timedMode: false,
-    shuffleQuestions: false,
+    shuffleQuestions: true,
     soundEnabled: true,
   });
   const [savedQuizzes, setSavedQuizzes] = useState<SavedQuizRecord[]>(() =>
@@ -190,9 +182,7 @@ export default function App() {
       const baseDeck = customDeck ?? filteredQuestions;
       if (baseDeck.length === 0) return;
 
-      const preparedDeck = config.shuffleQuestions
-        ? shuffleArray(baseDeck)
-        : [...baseDeck];
+      const preparedDeck = prepareShuffledDeck(baseDeck);
 
       hasSubmittedRef.current = false;
       setSaveStatus('idle');
@@ -243,7 +233,7 @@ export default function App() {
           : activePack.title;
 
       setLaunchOverlaySubtitle(
-        `${preparedDeck.length} MCQs · ${deckLabel} · Rider ${student.studentName.trim()}`
+        `${preparedDeck.length} MCQs · ${deckLabel} · Driver ${student.studentName.trim()}`
       );
 
       launchTimerRef.current = window.setTimeout(() => {
@@ -252,7 +242,7 @@ export default function App() {
         launchTimerRef.current = null;
       }, 950);
     },
-    [filteredQuestions, config.shuffleQuestions, config.categoryFilter, activePack, student]
+    [filteredQuestions, config.categoryFilter, activePack, student]
   );
 
   const handleStartPremadePack = useCallback(
@@ -431,7 +421,13 @@ export default function App() {
 
   const handleSelectOption = useCallback(
     (optionIndex: number) => {
-      if (!currentQuestion || isCurrentResolved) return;
+      if (
+        !currentQuestion ||
+        isCurrentResolved ||
+        ![0, 1, 2, 3].includes(optionIndex)
+      ) {
+        return;
+      }
 
       const isRight = optionIndex === currentQuestion.correctIndex;
       let earned = 0;
@@ -479,7 +475,7 @@ export default function App() {
     const wrongIndices = [0, 1, 2, 3].filter(
       (i) => i !== currentQuestion.correctIndex
     );
-    const toEliminate = shuffleArray(wrongIndices).slice(0, 2);
+    const toEliminate = shuffleBidirectional(wrongIndices).slice(0, 2);
 
     setLifelinesLeft((prev) => Math.max(0, prev - 1));
     setAttempts((prev) => {
@@ -543,16 +539,16 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       {showIntroSplash && (
-        <S1000RRRevLoader
+        <SupraDriftLoader
           variant="fullscreen"
-          title="Warming Up Quizera"
-          subtitle="BMW S1000RR M Motorsport Edition"
+          title="Spooling Up Quizera"
+          subtitle="Toyota Supra MK4 · Twin-Turbo Drift"
           onSkip={() => setShowIntroSplash(false)}
         />
       )}
 
       {launchOverlaySubtitle && (
-        <S1000RRRevLoader
+        <SupraDriftLoader
           variant="fullscreen"
           title="Full Throttle Launch"
           subtitle={launchOverlaySubtitle}
@@ -704,7 +700,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-slate-300">
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
             <span
-              className="inline-block h-2.5 w-4 rounded-xs bmw-m-stripe shrink-0"
+              className="inline-block h-2.5 w-4 rounded-xs supra-trd-stripe shrink-0"
               aria-hidden="true"
             />
             <span className="font-semibold text-white">Quizera</span>
@@ -719,7 +715,7 @@ export default function App() {
           <div className="text-center text-xs">
             <span className="text-slate-400">Dev Team: </span>
             <span className="font-semibold text-white">Syed Sufiyan Ali</span>
-            <span className="text-mcyan-500 mx-1.5" aria-hidden="true">
+            <span className="text-boost-400 mx-1.5" aria-hidden="true">
               ·
             </span>
             <span className="font-semibold text-white">Atif Ubed Soomro</span>

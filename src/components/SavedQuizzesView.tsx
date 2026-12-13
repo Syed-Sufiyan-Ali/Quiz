@@ -19,7 +19,7 @@ import {
   fetchSavedQuizById,
 } from '../firebase';
 import { StudentIdentity } from './LobbyView';
-import { S1000RRRevLoader } from './S1000RRRevLoader';
+import { SupraDriftLoader } from './SupraDriftLoader';
 
 interface SavedQuizzesViewProps {
   savedQuizzes: SavedQuizRecord[];
@@ -143,7 +143,7 @@ export const SavedQuizzesView: React.FC<SavedQuizzesViewProps> = ({
 
       {/* Student Identity Check-in */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="bmw-m-stripe h-1 w-full" aria-hidden="true" />
+        <div className="supra-trd-stripe h-1 w-full" aria-hidden="true" />
         <div className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-slate-900">
@@ -236,14 +236,14 @@ export const SavedQuizzesView: React.FC<SavedQuizzesViewProps> = ({
           <button
             type="submit"
             disabled={loadingImport}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-carbon-950 hover:bg-mblue-600 rounded-xl disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold text-white bg-carbon-950 hover:bg-racing-600 rounded-xl disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
             {loadingImport ? 'Loading Quiz...' : 'Load Saved Quiz ID'}
           </button>
         </div>
 
         {loadingImport && (
-          <S1000RRRevLoader
+          <SupraDriftLoader
             variant="compact"
             title="Fetching Saved Quiz..."
             subtitle="Loading quiz deck from Firestore"
@@ -294,7 +294,7 @@ export const SavedQuizzesView: React.FC<SavedQuizzesViewProps> = ({
             >
               <div>
                 <div className="bg-carbon-950 text-white px-6 py-4 flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-mcyan-500 truncate">
+                  <span className="text-xs font-medium text-boost-400 truncate">
                     {quiz.subject}
                   </span>
                   <span className="font-mono text-xs font-semibold text-racing-400 tabular-nums shrink-0">
@@ -314,7 +314,7 @@ export const SavedQuizzesView: React.FC<SavedQuizzesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopyId(quiz.id)}
-                      className="inline-flex items-center gap-1 text-xs font-sans font-semibold text-mblue-600 hover:underline cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 text-xs font-sans font-semibold text-boost-600 hover:underline cursor-pointer shrink-0"
                     >
                       {copiedId === quiz.id ? (
                         <>

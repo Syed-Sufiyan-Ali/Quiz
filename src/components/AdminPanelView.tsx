@@ -31,7 +31,8 @@ import {
   reloadAdminUser,
   signOutAdmin,
 } from '../firebase';
-import { S1000RRRevLoader } from './S1000RRRevLoader';
+import { SupraDriftLoader } from './SupraDriftLoader';
+import { fetchFirewallTicket } from '../utils/firewall';
 
 interface AdminPanelViewProps {
   currentUser: User | null;
@@ -378,8 +379,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       'Submitted At',
     ];
     const escapeCell = (val: string | number) => {
-      const s = String(val);
-      if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      let s = String(val);
+      // Prevent CSV/Excel formula injection (cells beginning with =, +, -, @, tab, or CR)
+      if (/^[=+\-@\t\r]/.test(s)) {
+        s = `'${s}`;
+      }
+      if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
         return `"${s.replace(/"/g, '""')}"`;
       }
       return s;
@@ -419,9 +424,16 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     setCertSendingId(row.id);
     setCertNotice(null);
     try {
+      const ticket = await fetchFirewallTicket('certificate-send');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (ticket) {
+        headers['X-Quizera-Firewall'] = ticket;
+      }
       const res = await fetch('/api/certificate/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           studentName: row.studentName,
           rollNo: row.rollNo,
@@ -437,7 +449,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           certificateId: `QZ-${row.id.slice(-8).toUpperCase()}`,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { error?: string; message?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          rawText.slice(0, 180) || `Server returned status ${res.status}.`
+        );
+      }
       if (!res.ok) {
         throw new Error(data?.error || 'Failed to send certificate email.');
       }
@@ -463,7 +483,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   if (!authReady) {
     return (
       <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <S1000RRRevLoader
+        <SupraDriftLoader
           variant="compact"
           title="Checking Admin Session..."
           subtitle="Verifying instructor credentials"
@@ -476,7 +496,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     return (
       <main className="max-w-xl mx-auto px-4 sm:px-6 py-12">
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-          <div className="bmw-m-stripe h-1.5 w-full" aria-hidden="true" />
+          <div className="supra-trd-stripe h-1.5 w-full" aria-hidden="true" />
           <div className="bg-carbon-950 text-white px-6 sm:px-8 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Lock className="w-5 h-5 text-racing-500" />
@@ -667,7 +687,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           )}
 
           {authBusy && (
-            <S1000RRRevLoader
+            <SupraDriftLoader
               variant="compact"
               title="Authenticating Admin..."
               subtitle="Connecting to Firebase Authentication"
@@ -889,7 +909,16 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </div>
 
         <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl self-start sm:self-auto">
-          {['ALL', ...Array.from(new Set(submissions.map((s) => s.lectureFilter))).slice(0, 4)].map((deck) => (
+          {[
+            'ALL',
+            ...Array.from(
+              new Set(
+                submissions
+                  .map((s) => s.lectureFilter)
+                  .filter((d) => Boolean(d) && d !== 'ALL')
+              )
+            ).slice(0, 4),
+          ].map((deck) => (
             <button
               key={deck}
               type="button"
@@ -927,7 +956,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               {loadingRows ? (
                 <tr>
                   <td colSpan={9} className="px-5 py-6">
-                    <S1000RRRevLoader
+                    <SupraDriftLoader
                       variant="compact"
                       title="Loading Student Score Records..."
                       subtitle="Syncing Quizera scoreboard entries"

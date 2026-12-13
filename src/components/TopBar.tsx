@@ -33,7 +33,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-carbon-950/95 backdrop-blur-md border-b border-slate-800/90 text-white header-rail-glow overflow-x-clip">
       <div
-        className="bmw-m-stripe header-stripe-track h-1 w-full"
+        className="supra-trd-stripe header-stripe-track h-1 w-full"
         aria-hidden="true"
       />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
@@ -41,10 +41,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('LOBBY')}
-          className="brand-lockup font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 hover:text-racing-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-racing-500 cursor-pointer flex items-center"
+          className="brand-lockup font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 hover:text-boost-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-racing-500 cursor-pointer flex items-center"
         >
           <span
-            className="brand-m-emblem inline-block h-3.5 w-5 rounded-xs bmw-m-stripe mr-2.5 shrink-0"
+            className="brand-trd-emblem inline-block h-3.5 w-5 rounded-xs supra-trd-stripe mr-2.5 shrink-0"
             aria-hidden="true"
           />
           <span>Quizera</span>

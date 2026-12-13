@@ -2,12 +2,12 @@
 
 ## 1. Data Invariants
 1. **Submissions Collection (`/submissions/{submissionId}`)**:
-   - Every submission must include `studentName` (2–60 chars), `rollNo` (2–32 chars matching `^[a-zA-Z0-9_\-\/\. ]+$`), `email` (5–120 chars valid email format), bounded integer metrics (`score`, `correctCount`, `totalQuestions`, `accuracy`, `bestStreak`, `elapsedSeconds`), allowlisted `lectureFilter` and `categoryFilter` strings, and server-verified `submittedAt == request.time`.
+   - Every submission must include `studentName` (2–60 chars), `rollNo` (2–32 chars matching `^[a-zA-Z0-9_\-\/\. ]+$`), `email` (5–120 chars valid email format), bounded integer metrics (`score`, `correctCount`, `totalQuestions`, `accuracy`, `bestStreak`, `elapsedSeconds`) with mathematical consistency enforced (`score <= correctCount * 300`, `bestStreak <= correctCount`, and `accuracy` within rounding tolerance of `correctCount / totalQuestions`), allowlisted `lectureFilter` and `categoryFilter` strings, and server-verified `submittedAt == request.time`.
    - Submissions are **create-only** for quiz takers and **immutable** (`allow update: if false;`) so scores cannot be tampered with after submission.
    - Because `studentName`, `rollNo`, and `email` identify individual students (PII), **all reads (`get`, `list`) and deletes (`delete`) are strictly restricted to the verified Admin** (`syedsufiyanali2007890@gmail.com` with `email_verified == true`).
 
 2. **Saved Quizzes Collection (`/saved_quizzes/{quizId}`)**:
-   - Contains **no PII** (no email, phone, or roll number)—only `title` (2–80 chars), `subject` (2–60 chars), allowlisted `tone` (`Conceptual`, `Critical Thinking`, `Theory`), allowlisted `difficulty` (`Easy`, `Medium`, `Hard`), bounded integer `questionCount` (`1..50`), bounded `questions` list (`1..50` items matching `questionCount` with map-typed first item check per Pillar 5), `creatorName` (2–60 chars), and server-verified `createdAt == request.time`.
+   - Contains **no PII** (no email, phone, or roll number)—only `title` (2–80 chars), `subject` (2–60 chars), allowlisted `tone` (`Conceptual`, `Critical Thinking`, `Theory`), allowlisted `difficulty` (`Easy`, `Medium`, `Hard`), bounded integer `questionCount` (`1..50`), bounded `questions` list (`1..50` items matching `questionCount` with strict schema/type/size validation on boundary question items), `creatorName` (2–60 chars), and server-verified `createdAt == request.time`.
    - Single-document `get` is permitted by exact valid ID (`isValidId(quizId)`) so saved quizzes can be fetched and replayed by Quiz ID without exposing collection-wide `list` scraping (`allow list: if isAdmin();`).
    - Saved quizzes are immutable (`allow update: if false;`) and deletions are restricted to verified Admin (`allow delete: if isAdmin() && isValidId(quizId);`).
 
